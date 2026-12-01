@@ -52,7 +52,7 @@ def _token_pair(user: User, db: Session) -> dict:
 def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     email = form.username.strip().lower()
     client_ip = request.client.host if request.client else "unknown"
-    window_start = datetime.now(timezone.utc) - timedelta(minutes=settings.login_attempt_window_minutes)
+    window_start = datetime.now(timezone.utc) - timedelta(minutes=settings.login_lockout_minutes)
     recent_failures = db.scalar(select(func.count(LoginAttempt.id)).where(
         LoginAttempt.email == email, LoginAttempt.client_ip == client_ip,
         LoginAttempt.succeeded.is_(False), LoginAttempt.attempted_at >= window_start)) or 0
