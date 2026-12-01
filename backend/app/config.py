@@ -9,7 +9,7 @@ class Settings(BaseSettings):
     cors_origins: str = "http://localhost:5173"
     secret_key: str = "development-only-change-this-secret-key-before-deployment"
     access_token_expire_minutes: int = 60
-    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
     @model_validator(mode="after")
     def validate_production_secrets(self):
