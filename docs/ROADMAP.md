@@ -25,7 +25,7 @@
 - [x] Frontend sign-in and role-aware controls.
 - [x] Docker Compose PostgreSQL service and migration startup.
 - [x] CI PostgreSQL migration and RBAC test job.
-- [ ] Refresh-token rotation and revocation.
+- [x] Refresh-token rotation and revocation endpoints (backend); frontend token renewal integration pending.
 - [ ] Rate limiting, lockout and password reset.
 - [ ] Production secrets management and deployment review.
 
