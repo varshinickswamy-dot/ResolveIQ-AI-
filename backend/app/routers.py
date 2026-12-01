@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from .database import get_db
 from .auth import get_current_user, require_roles
 from .models import Incident, KnowledgeArticle, Workflow, AuditEvent, User
-from .schemas import IncidentCreate, IncidentOut, IncidentUpdate, LogAnalyzeRequest, KnowledgeCreate, WorkflowCreate, WorkflowDecision
+from .schemas import IncidentCreate, IncidentOut, IncidentUpdate, LogAnalyzeRequest, KnowledgeCreate, WorkflowCreate
 from .services import analyze_logs, retrieve_knowledge
 from .intelligence import classify_incident, find_related_incidents, build_root_cause_hypotheses
 from .schemas import IncidentClassifyRequest, RootCauseRequest
