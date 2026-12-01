@@ -5,7 +5,7 @@ import secrets
 import hmac
 
 from fastapi import APIRouter, Depends, HTTPException, Request
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -21,7 +21,7 @@ verification_router = APIRouter(prefix="/auth", tags=["authentication"])
 
 class RegistrationStart(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
-    email: EmailStr
+    email: str = Field(min_length=5, max_length=255, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
     password: str = Field(min_length=12, max_length=128)
     accept_terms: bool
 
@@ -29,6 +29,9 @@ class RegistrationStart(BaseModel):
 class CodeVerification(BaseModel):
     challenge_id: int
     code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+
+class ResendRequest(BaseModel):
+    challenge_id: int
 
 
 def _digest(code: str) -> str:
@@ -141,7 +144,7 @@ def verify_login(payload: CodeVerification, db: Session = Depends(get_db)):
 
 
 @verification_router.post("/resend-code", status_code=202)
-def resend_code(payload: CodeVerification, db: Session = Depends(get_db)):
+def resend_code(payload: ResendRequest, db: Session = Depends(get_db)):
     old = db.get(EmailVerificationChallenge, payload.challenge_id)
     if not old or old.consumed_at is not None:
         raise HTTPException(status_code=400, detail="Verification request is no longer active.")
