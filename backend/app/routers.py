@@ -5,8 +5,8 @@ from .database import get_db
 from .models import Incident, KnowledgeArticle, Workflow, AuditEvent
 from .schemas import IncidentCreate, IncidentOut, IncidentUpdate, LogAnalyzeRequest, KnowledgeCreate, WorkflowCreate, WorkflowDecision
 from .services import analyze_logs, retrieve_knowledge
-from .intelligence import classify_incident, find_related_incidents
-from .schemas import IncidentClassifyRequest
+from .intelligence import classify_incident, find_related_incidents, build_root_cause_hypotheses
+from .schemas import IncidentClassifyRequest, RootCauseRequest
 
 api = APIRouter()
 
@@ -78,6 +78,15 @@ def related_incidents(incident_id: int, limit: int = Query(default=5, ge=1, le=2
     query = incident.title + " " + incident.description
     return {"incident_id": incident_id, "results": find_related_incidents(query, others, limit),
             "method": "TF-IDF cosine similarity", "note": "Similarity is a retrieval signal, not proof of a shared root cause."}
+
+@api.post("/intelligence/root-cause")
+def root_cause_analysis(payload: RootCauseRequest, db: Session = Depends(get_db)):
+    incident = db.get(Incident, payload.incident_id)
+    if not incident:
+        raise HTTPException(404, "Incident not found")
+    others = list(db.scalars(select(Incident).where(Incident.id != incident.id)))
+    related = find_related_incidents(incident.title + " " + incident.description, others, 5)
+    return build_root_cause_hypotheses(incident, payload.lines, related)
 
 @api.post("/logs/analyze")
 def logs_analyze(payload: LogAnalyzeRequest):
