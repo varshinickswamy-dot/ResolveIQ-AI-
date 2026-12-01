@@ -1,4 +1,6 @@
 from datetime import datetime, timedelta, timezone
+import secrets
+from hashlib import sha256
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
@@ -6,10 +8,11 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
-from .models import User, AuditEvent, RefreshSession, LoginAttempt
+from .models import User, AuditEvent, RefreshSession, LoginAttempt, EmailVerificationChallenge
 from .schemas import UserCreate, UserOut, RefreshRequest, ChangePasswordRequest
 from .security import (create_access_token, create_refresh_token, decode_access_token,
                        decode_refresh_token, hash_token_id, verify_password, hash_password)
+from .mailer import send_verification_code
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/token")
 auth_router = APIRouter(prefix="/auth", tags=["authentication"])
@@ -69,10 +72,33 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
                             headers={"WWW-Authenticate": "Bearer"})
     db.execute(delete(LoginAttempt).where(LoginAttempt.email == email,
         LoginAttempt.client_ip == client_ip, LoginAttempt.succeeded.is_(False)))
-    result = _token_pair(user, db)
-    db.add(AuditEvent(actor=user.email, action="auth.login", entity_type="user",
-                      entity_id=user.id, details="Password authentication succeeded"))
+    now = datetime.now(timezone.utc)
+    active = db.scalars(select(EmailVerificationChallenge).where(
+        EmailVerificationChallenge.email == email,
+        EmailVerificationChallenge.purpose == "login",
+        EmailVerificationChallenge.consumed_at.is_(None))).all()
+    for item in active:
+        item.consumed_at = now
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    challenge = EmailVerificationChallenge(
+        user_id=user.id, email=email, purpose="login",
+        code_hash=sha256(f"{settings.secret_key}:{code}".encode()).hexdigest(),
+        expires_at=now + timedelta(minutes=10), attempts=0, created_at=now)
+    db.add(challenge)
+    db.flush()
+    try:
+        send_verification_code(email, code, "login")
+    except Exception:
+        db.rollback()
+        raise HTTPException(status_code=503, detail="Verification email could not be sent. Contact your administrator.")
+    db.add(AuditEvent(actor=user.email, action="auth.login_password_verified",
+                      entity_type="user", entity_id=user.id,
+                      details="Password accepted; second factor required"))
     db.commit()
+    result = {"requires_2fa": True, "challenge_id": challenge.id,
+              "message": "A verification code has been sent to your email."}
+    if settings.app_env.lower() in {"development", "test"}:
+        result["development_code"] = code
     return result
 
 @auth_router.post("/refresh")
