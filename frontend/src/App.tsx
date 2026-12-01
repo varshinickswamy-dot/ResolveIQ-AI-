@@ -89,7 +89,11 @@ export default function App(){
 }
 
 function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTheme:(v:(current:"dark"|"light")=>"dark"|"light")=>void;onAuthenticated:(data:any)=>void}){
- const [mode,setMode]=useState<"login"|"verify">("login");
+ const [mode,setMode]=useState<"login"|"register"|"verify">("login");
+ const [verifyPurpose,setVerifyPurpose]=useState<"login"|"registration">("login");
+ const [fullName,setFullName]=useState("");
+ const [confirmPassword,setConfirmPassword]=useState("");
+ const [acceptTerms,setAcceptTerms]=useState(false);
  const [email,setEmail]=useState("");
  const [password,setPassword]=useState("");
  const [code,setCode]=useState("");
@@ -104,13 +108,24 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
    const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:email,password})});
    const data=await readApiResponse(r);
    if(!data.requires_2fa)throw Error("The server did not request the required second verification step.");
-   setChallengeId(data.challenge_id);setEmail(data.verification_email||email);setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
+   setChallengeId(data.challenge_id);setVerifyPurpose("login");setEmail(data.verification_email||email);setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
   }catch(err){setError(err instanceof Error?err.message:"Sign-in failed")}finally{setBusy(false)}
+ }
+ async function submitRegistration(e:FormEvent){
+  e.preventDefault();setBusy(true);setError("");setMessage("");
+  if(password.length<12){setError("Use a password with at least 12 characters.");setBusy(false);return}
+  if(password!==confirmPassword){setError("Passwords do not match.");setBusy(false);return}
+  if(!acceptTerms){setError("Please accept the terms to create your account.");setBusy(false);return}
+  try{
+   const r=await fetch(API+"/api/v1/auth/register/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({full_name:fullName,email,password,accept_terms:acceptTerms})});
+   const data=await readApiResponse(r);
+   setChallengeId(data.challenge_id);setVerifyPurpose("registration");setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");setConfirmPassword("");
+  }catch(err){setError(err instanceof Error?err.message:"Registration failed")}finally{setBusy(false)}
  }
  async function submitCode(e:FormEvent){
   e.preventDefault();if(!challengeId)return;setBusy(true);setError("");
   try{
-   const path="login/verify";
+   const path=verifyPurpose==="login"?"login/verify":"register/verify";
    const r=await fetch(API+"/api/v1/auth/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code})});
    const data=await readApiResponse(r);
    onAuthenticated(data);
@@ -139,13 +154,24 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
       <button className="primary auth-submit" disabled={busy||code.length!==6}>{busy?"Verifying…":"Verify and continue"}</button>
       <button type="button" className="auth-link-button" disabled={busy} onClick={()=>void resendCode()}>Didn't receive a code? Resend</button>
       <button type="button" className="auth-back" onClick={()=>{setMode("login");setCode("");setError("");setMessage("")}}>← Back</button>
+    </form>:mode==="register"?<form className="auth-card-pro" onSubmit={submitRegistration}>
+      <div className="eyebrow"><i/> CREATE YOUR WORKSPACE ACCOUNT</div><h1>Join your workspace.</h1><p>Create a standard user account. Administrator access is provisioned separately.</p>
+      <label className="field-label">Full name<input type="text" autoComplete="name" required minLength={2} maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Your full name"/></label>
+      <label className="field-label">Work email<input type="email" autoComplete="email" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
+      <label className="field-label">Password<input type={showPassword?"text":"password"} autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="At least 12 characters"/></label>
+      <label className="field-label">Confirm password<input type={showPassword?"text":"password"} autoComplete="new-password" required minLength={12} maxLength={128} value={confirmPassword} onChange={e=>setConfirmPassword(e.target.value)} placeholder="Re-enter your password"/></label>
+      <label className="terms-check"><input type="checkbox" checked={acceptTerms} onChange={e=>setAcceptTerms(e.target.checked)}/> I agree to the terms and privacy policy.</label>
+      {error&&<div className="auth-error">{error}</div>}
+      <button className="primary auth-submit" disabled={busy||!fullName||!email||!password||!confirmPassword||!acceptTerms}>{busy?"Creating account…":"Create account"} <ArrowRight size={16}/></button>
+      <div className="auth-switch">Already have an account? <button type="button" className="auth-link-button" onClick={()=>{setMode("login");setError("");setPassword("");setConfirmPassword("")}}>Sign in</button></div>
+      <div className="auth-security-note"><ShieldCheck size={15}/> Email verification is required. New accounts start with Viewer access; the administrator controls role changes.</div>
     </form>:<form className="auth-card-pro" onSubmit={submitLogin}>
       <div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in to continue to your operational intelligence workspace.</p>
       <label className="field-label">Administrator username or work email<input type="text" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin or you@company.com"/></label>
       <label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
       {error&&<div className="auth-error">{error}</div>}
       <button className="primary auth-submit" disabled={busy||!email||!password}>{busy?"Checking credentials…":"Continue securely"} <ArrowRight size={16}/></button>
-      <div className="auth-switch">Need access? Contact your workspace administrator.</div>
+      <div className="auth-switch">New to ResolveIQ? <button type="button" className="auth-link-button" onClick={()=>{setMode("register");setError("");setMessage("");setPassword("");setConfirmPassword("")}}>Create an account</button></div>
       <div className="auth-security-note"><ShieldCheck size={15}/> Your password is verified first. A one-time email code is required before access is granted.</div>
     </form>}
     <div className="auth-footer">© {new Date().getFullYear()} ResolveIQ AI · Secure operations intelligence</div>
