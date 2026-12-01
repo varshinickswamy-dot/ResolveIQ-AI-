@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
-import { Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, Clock3, FileText, Gauge, LayoutDashboard, ListChecks, Plus, Search, Server, ShieldCheck, Sparkles, Workflow as WorkflowIcon, X, BookOpen, RefreshCw, ClipboardList, Users, LockKeyhole, Timer, Sun, Moon } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Bell, Bot, CheckCircle2, Clock3, FileText, Gauge, LayoutDashboard, ListChecks, Plus, Search, Server, ShieldCheck, Sparkles, Workflow as WorkflowIcon, X, BookOpen, RefreshCw, ClipboardList, Users, LockKeyhole, Timer, Sun, Moon, Mail, ArrowRight } from "lucide-react";
 
 type Incident={id:number;title:string;description:string;category:string;priority:string;status:string;source:string;created_at:string};
 type Article={id:number;title:string;body:string;tags:string};
@@ -67,7 +67,7 @@ export default function App(){
  const pageTitle=activePage==="Overview"?"Overview":activePage;
  useEffect(()=>{if(accessToken&&currentUser&&activePage==="SLA Monitor"&&!slaData)void loadSla()},[accessToken,currentUser,activePage]);
  if(authChecking)return <div className="auth-screen" data-theme={theme}><div className="auth-card"><div className="mark"><Sparkles/></div><h1>Verifying session</h1><p>Securely checking your ResolveIQ workspace access...</p></div></div>;
- if(!accessToken||!currentUser)return <div className="auth-screen"><form className="auth-card" onSubmit={signIn}><div className="auth-brand-row"><div className="brand auth-brand"><div className="mark"><Sparkles/></div><div><b>ResolveIQ <span>AI</span></b><small>OPERATIONS INTELLIGENCE</small></div></div><button type="button" className="icon-btn theme-toggle" aria-label={theme==="dark"?"Switch to light theme":"Switch to dark theme"} onClick={()=>setTheme(v=>v==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button></div><div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in with the account created by your workspace administrator.</p><label className="field-label">Email address<input type="email" autoComplete="username" required value={loginEmail} onChange={e=>setLoginEmail(e.target.value)} placeholder="you@company.com"/></label><label className="field-label">Password<input type="password" autoComplete="current-password" required value={loginPassword} onChange={e=>setLoginPassword(e.target.value)} placeholder="Enter your password"/></label>{loginError&&<div className="auth-error">{loginError}</div>}<button className="primary auth-submit" disabled={loginBusy}>{loginBusy?"Signing in...":"Sign in securely"}</button><small className="auth-hint">Accounts are provisioned by an administrator. Public registration is disabled.</small></form></div>;
+ if(!accessToken||!currentUser)return <AuthPortal theme={theme} setTheme={setTheme} onAuthenticated={(data:any)=>{sessionStorage.setItem("resolveiq_access_token",data.access_token);sessionStorage.setItem("resolveiq_refresh_token",data.refresh_token);setAccessToken(data.access_token);setAuthChecking(true)}}/>;
  return <div className="shell" data-theme={theme}><aside className="sidebar"><div className="brand"><div className="mark"><Sparkles/></div><div><b>ResolveIQ <span>AI</span></b><small>OPERATIONS INTELLIGENCE</small></div></div><div className="workspace"><div className="workspace-icon">R</div><div><b>Research Workspace</b><small>Individual project</small></div></div><div className="nav-label">WORKSPACE</div><nav>{nav.filter(([name])=>name!=="User Management"||isAdmin).map(([name,Icon])=><button key={name} className={activePage===name?"nav active":"nav"} onClick={()=>setActivePage(name)}><Icon/>{name}{name==="Incidents"&&<span>{incidents.length}</span>}</button>)}</nav><div className="sidebar-bottom"><div className="secure"><ShieldCheck/><div><b>Safe mode enabled</b><small>Human approval required</small></div></div><div className="profile"><div className="avatar">{(currentUser.email||"U").slice(0,2).toUpperCase()}</div><div><b>{currentUser.email}</b><small>{currentUser.role.toUpperCase()}</small></div><button className="logout-btn" onClick={signOut} title="Sign out">↗</button></div></div></aside>
  <main><header className="topbar"><div>Workspace <span>/</span> {pageTitle}</div><div className="top-actions"><div className={connected?"connection online":"connection"}><i/>{connected?"API connected":"Demo preview"}</div><button className="icon-btn theme-toggle" aria-label={theme==="dark"?"Switch to light theme":"Switch to dark theme"} title={theme==="dark"?"Light appearance":"Dark appearance"} onClick={()=>setTheme(v=>v==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button><button className="icon-btn" aria-label="Refresh data" onClick={()=>void loadData()}><RefreshCw/></button><div className="avatar">VM</div></div></header><section className="content">
  {activePage==="Overview"&&<><div className="welcome"><div><div className="eyebrow"><i/> INTELLIGENT OPERATIONS PLATFORM</div><h1>Good evening. <em>Stay ahead of incidents.</em></h1><p>Monitor operational health, investigate issues and coordinate resolution from one workspace.</p></div>{canEdit&&<button className="primary" onClick={()=>setShowNew(true)}><Plus/> New incident</button>}</div><div className="stats"><Stat label="Active incidents" value={active} icon={<AlertTriangle/>} tone="blue" note="Open or investigating"/><Stat label="Critical attention" value={critical} icon={<Gauge/>} tone="red" note="Requires priority review"/><Stat label="Resolved" value={resolved} icon={<CheckCircle2/>} tone="green" note="Closed or resolved"/><Stat label="Intelligence engine" value={connected?"Connected":"Preview"} icon={<Bot/>} tone="violet" note="Rule-based MVP baseline"/></div><div className="section-heading"><div><h2>Incident command</h2><p>Latest operational events across your workspace</p></div><button className="text-btn" onClick={()=>setActivePage("Incidents")}>View all <ArrowUpRight/></button></div><IncidentTable incidents={filtered} query={query} setQuery={setQuery} priorityFilter={priorityFilter} setPriorityFilter={setPriorityFilter} statusFilter={statusFilter} setStatusFilter={setStatusFilter}/><div className="bottom-grid"><div className="panel insight"><div className="insight-title"><div className="stat-icon violet"><Sparkles/></div><div><b>ResolveIQ intelligence</b><small>Current capability snapshot</small></div><span className="tag">MVP</span></div><p>Analyze operational logs, find knowledge articles and prepare human-reviewed response workflows.</p><div className="checks"><span><CheckCircle2/> Incident triage foundation</span><span><CheckCircle2/> Rule-based log indicators</span><span><Clock3/> RAG and ML integrations planned</span></div></div><div className="panel health"><b><Server/> Platform status</b><div>Frontend <strong className="good">Operational</strong></div><div>Backend API <strong className={connected?"good":"warning"}>{connected?"Connected":"Not connected"}</strong></div><div>Automated remediation <strong className="warning">Disabled by design</strong></div><p>Actions remain approval-gated. No external systems are modified.</p></div></div></>}
@@ -82,6 +82,100 @@ export default function App(){
  <footer>ResolveIQ AI · Enterprise Operations Intelligence · Development preview</footer></section></main>
  {showNew&&<div className="backdrop" onClick={()=>setShowNew(false)}><form className="modal" onSubmit={createIncident} onClick={e=>e.stopPropagation()}><div className="modal-head"><div><h2>Create incident</h2><p>Capture an operational issue for investigation.</p></div><button type="button" className="icon-btn" onClick={()=>setShowNew(false)}><X/></button></div><label>Incident title<input required minLength={4} value={title} onChange={e=>setTitle(e.target.value)} placeholder="e.g. API latency above threshold"/></label><label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} placeholder="Describe the observed impact..."/></label><label>Priority<select value={priority} onChange={e=>setPriority(e.target.value)}><option value="low">Low</option><option value="medium">Medium</option><option value="high">High</option><option value="critical">Critical</option></select></label><div className="modal-actions"><button type="button" className="filter" onClick={()=>setShowNew(false)}>Cancel</button><button className="primary" disabled={busy}>{busy?"Creating...":"Create incident"}</button></div></form></div>}{toast&&<div className="toast">{toast}</div>}</div>
 }
+
+function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTheme:(v:(current:"dark"|"light")=>"dark"|"light")=>void;onAuthenticated:(data:any)=>void}){
+ const [mode,setMode]=useState<"login"|"register"|"verify">("login");
+ const [verifyPurpose,setVerifyPurpose]=useState<"login"|"registration">("login");
+ const [fullName,setFullName]=useState("");
+ const [email,setEmail]=useState("");
+ const [password,setPassword]=useState("");
+ const [confirm,setConfirm]=useState("");
+ const [code,setCode]=useState("");
+ const [challengeId,setChallengeId]=useState<number|null>(null);
+ const [busy,setBusy]=useState(false);
+ const [error,setError]=useState("");
+ const [message,setMessage]=useState("");
+ const [showPassword,setShowPassword]=useState(false);
+ const [accepted,setAccepted]=useState(false);
+ const strength=[password.length>=12,/[A-Z]/.test(password),/[a-z]/.test(password),/[0-9]/.test(password),/[^A-Za-z0-9]/.test(password)].filter(Boolean).length;
+ async function submitLogin(e:FormEvent){
+  e.preventDefault();setBusy(true);setError("");setMessage("");
+  try{
+   const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:email,password})});
+   const data=await r.json();if(!r.ok)throw Error(data.detail||"Unable to sign in");
+   if(!data.requires_2fa)throw Error("The server did not request the required second verification step.");
+   setChallengeId(data.challenge_id);setVerifyPurpose("login");setMode("verify");setMessage(data.message||"Check your email for a verification code.");setPassword("");
+  }catch(err){setError(err instanceof Error?err.message:"Sign-in failed")}finally{setBusy(false)}
+ }
+ async function submitRegistration(e:FormEvent){
+  e.preventDefault();setBusy(true);setError("");setMessage("");
+  if(password!==confirm){setError("Your passwords do not match.");setBusy(false);return}
+  if(strength<4){setError("Use at least 12 characters with uppercase, lowercase, a number and a symbol.");setBusy(false);return}
+  try{
+   const r=await fetch(API+"/api/v1/auth/register/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({full_name:fullName,email,password,accept_terms:accepted})});
+   const data=await r.json();if(!r.ok)throw Error(data.detail||"Registration could not be started.");
+   setChallengeId(data.challenge_id);setVerifyPurpose("registration");setMode("verify");setMessage(data.message||"A verification code has been sent to your email.");setPassword("");setConfirm("");
+  }catch(err){setError(err instanceof Error?err.message:"Registration failed")}finally{setBusy(false)}
+ }
+ async function submitCode(e:FormEvent){
+  e.preventDefault();if(!challengeId)return;setBusy(true);setError("");
+  try{
+   const path=verifyPurpose==="login"?"login/verify":"register/verify";
+   const r=await fetch(API+"/api/v1/auth/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code})});
+   const data=await r.json();if(!r.ok)throw Error(data.detail||"Verification failed.");
+   onAuthenticated(data);
+  }catch(err){setError(err instanceof Error?err.message:"Verification failed")}finally{setBusy(false)}
+ }
+ async function resendCode(){
+  if(!challengeId)return;setBusy(true);setError("");setMessage("");
+  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code:"000000"})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage(data.message||"A new code has been sent.");}
+  catch(err){setError(err instanceof Error?err.message:"Could not resend code")}finally{setBusy(false)}
+ }
+ return <div className="auth-screen auth-screen-pro" data-theme={theme}>
+  <div className="auth-layout">
+   <section className="auth-visual">
+    <div className="auth-visual-brand"><div className="mark"><Sparkles/></div><div><b>ResolveIQ <span>AI</span></b><small>OPERATIONS INTELLIGENCE</small></div></div>
+    <div className="auth-visual-content"><div className="auth-orbit"><div className="auth-orbit-core"><ShieldCheck size={42}/></div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/><span className="orbit-dot dot-three"/></div>
+     <div className="eyebrow"><i/> INTELLIGENCE IN EVERY INCIDENT</div><h2>Clarity for complex operations.</h2><p>Bring incident signals, investigation context and response workflows into one secure command space.</p>
+     <div className="auth-benefits"><span><CheckCircle2/> Evidence-led incident intelligence</span><span><CheckCircle2/> Role-based workspace access</span><span><CheckCircle2/> Two-step email verification</span></div>
+    </div><div className="auth-visual-foot">SECURE BY DESIGN <span>•</span> BUILT FOR OPERATIONS</div>
+   </section>
+   <section className="auth-form-panel">
+    <div className="auth-form-top"><span>WORKSPACE ACCESS</span><button type="button" className="icon-btn theme-toggle" aria-label="Toggle appearance" onClick={()=>setTheme(v=>v==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button></div>
+    {mode==="verify"?<form className="auth-card-pro" onSubmit={submitCode}>
+      <div className="auth-step-icon"><Mail size={23}/></div><div className="eyebrow">STEP 2 OF 2 · EMAIL CONFIRMATION</div><h1>Verify it's you.</h1><p>Enter the six-digit code sent to <strong>{email}</strong>. The code expires in 10 minutes.</p>
+      <label className="field-label">Verification code<input className="otp-field" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000"/></label>
+      {message&&<div className="auth-success">{message}</div>}{error&&<div className="auth-error">{error}</div>}
+      <button className="primary auth-submit" disabled={busy||code.length!==6}>{busy?"Verifying…":"Verify and continue"}</button>
+      <button type="button" className="auth-link-button" disabled={busy} onClick={()=>void resendCode()}>Didn't receive a code? Resend</button>
+      <button type="button" className="auth-back" onClick={()=>{setMode(verifyPurpose==="login"?"login":"register");setCode("");setError("");setMessage("")}}>← Back</button>
+    </form>:mode==="login"?<form className="auth-card-pro" onSubmit={submitLogin}>
+      <div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in to continue to your operational intelligence workspace.</p>
+      <label className="field-label">Work email<input type="email" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
+      <label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
+      {error&&<div className="auth-error">{error}</div>}
+      <button className="primary auth-submit" disabled={busy||!email||!password}>{busy?"Checking credentials…":"Continue securely"} <ArrowRight size={16}/></button>
+      <div className="auth-switch">New to ResolveIQ? <button type="button" onClick={()=>{setMode("register");setError("");setMessage("")}}>Create an account</button></div>
+      <div className="auth-security-note"><ShieldCheck size={15}/> Your password is verified first. A one-time email code is required before access is granted.</div>
+    </form>:<form className="auth-card-pro" onSubmit={submitRegistration}>
+      <div className="eyebrow"><i/> CREATE YOUR WORKSPACE ID</div><h1>Get started.</h1><p>Create your account to access secure incident intelligence.</p>
+      <label className="field-label">Full name<input autoComplete="name" required minLength={2} maxLength={120} value={fullName} onChange={e=>setFullName(e.target.value)} placeholder="Your full name"/></label>
+      <label className="field-label">Work email<input type="email" autoComplete="email" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
+      <label className="field-label">Create password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="new-password" required minLength={12} maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Create a strong password"/><button type="button" onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
+      <div className="auth-strength"><div>{[1,2,3,4,5].map(n=><i key={n} className={strength>=n?"filled":""}/>)}</div><span>{["Add a stronger password","Weak","Fair","Good","Strong","Excellent"][strength]}</span></div>
+      <label className="field-label">Confirm password<input type="password" autoComplete="new-password" required minLength={12} maxLength={128} value={confirm} onChange={e=>setConfirm(e.target.value)} placeholder="Re-enter your password"/></label>
+      <label className="auth-terms"><input type="checkbox" checked={accepted} onChange={e=>setAccepted(e.target.checked)}/> <span>I agree to the platform terms and acceptable-use policy.</span></label>
+      {error&&<div className="auth-error">{error}</div>}
+      <button className="primary auth-submit" disabled={busy||!accepted||!fullName||!email||!password||!confirm}>{busy?"Creating account…":"Create secure account"} <ArrowRight size={16}/></button>
+      <div className="auth-switch">Already registered? <button type="button" onClick={()=>{setMode("login");setError("");setMessage("")}}>Sign in</button></div>
+      <div className="auth-security-note"><ShieldCheck size={15}/> New accounts receive Viewer access. An administrator can grant additional permissions.</div>
+    </form>}
+    <div className="auth-footer">© {new Date().getFullYear()} ResolveIQ AI · Secure operations intelligence</div>
+   </section>
+  </div>
+ </div>
+}
+
 function PageHeading({title,subtitle,action}:{title:string;subtitle:string;action?:ReactNode}){return <div className="page-heading"><div><div className="eyebrow"><i/> RESOLVEIQ WORKSPACE</div><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>}
 function Stat({label,value,icon,tone,note}:{label:string;value:string|number;icon:ReactNode;tone:string;note:string}){return <div className="stat"><div className="stat-top">{label}<span className={"stat-icon "+tone}>{icon}</span></div><strong>{value}</strong><small>{note}</small></div>}
 function IncidentTable({incidents,query,setQuery,priorityFilter,setPriorityFilter,statusFilter,setStatusFilter}:{incidents:Incident[];query:string;setQuery:(v:string)=>void;priorityFilter:string;setPriorityFilter:(v:string)=>void;statusFilter:string;setStatusFilter:(v:string)=>void}){return <div className="panel"><div className="toolbar"><div className="search"><Search/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search incidents, categories or status..."/></div><select className="table-filter" value={priorityFilter} onChange={e=>setPriorityFilter(e.target.value)}><option value="all">All priorities</option><option value="critical">Critical</option><option value="high">High</option><option value="medium">Medium</option><option value="low">Low</option></select><select className="table-filter" value={statusFilter} onChange={e=>setStatusFilter(e.target.value)}><option value="all">All statuses</option><option value="open">Open</option><option value="investigating">Investigating</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></div><div className="table-wrap"><table><thead><tr><th>INCIDENT</th><th>CATEGORY</th><th>PRIORITY</th><th>STATUS</th><th>CREATED</th></tr></thead><tbody>{incidents.map(i=><tr key={i.id}><td><b>{i.title}</b><small>INC-{String(i.id).padStart(4,"0")} · {i.source}</small></td><td><span className="category">{i.category}</span></td><td><span className={"pill "+i.priority}>{i.priority}</span></td><td><span className={"pill "+i.status}>{i.status}</span></td><td>{new Date(i.created_at).toLocaleString()}</td></tr>)}{!incidents.length&&<tr><td colSpan={5} className="empty">No incidents match your filters.</td></tr>}</tbody></table></div><div className="panel-foot">Showing {incidents.length} incidents <span>Live API data when connected</span></div></div>}
