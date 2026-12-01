@@ -26,7 +26,7 @@
 - [x] Docker Compose PostgreSQL service and migration startup.
 - [x] CI PostgreSQL migration and RBAC test job.
 - [x] Refresh-token rotation and revocation endpoints (backend); frontend token renewal integration pending.
-- [x] Persistent per-account and per-client failed-login throttling with a configurable lockout window.\n- [ ] Password reset and recovery flow (requires verified email delivery).
+- [x] Persistent per-account and per-client failed-login throttling with a configurable lockout window.\n- [x] Authenticated password change with current-password verification and refresh-session revocation.\n- [ ] Password reset and recovery flow (requires verified email delivery).
 - [ ] Production secrets management and deployment review.
 
 ## Stage 4 — AI intelligence
