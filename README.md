@@ -40,7 +40,7 @@ From the repository root:
 cp .env.example .env
 ```
 
-Set a strong, unique `POSTGRES_PASSWORD` and `SECRET_KEY` in `.env`. The sample values are placeholders and must not be used for a public deployment.
+Set a strong, unique `POSTGRES_PASSWORD` and `SECRET_KEY` in `.env`. Generate URL-safe values with `openssl rand -hex 24` and `openssl rand -hex 32` respectively. The sample values are placeholders and must not be used for a public deployment. The backend reads both `backend/.env` and the repository-root `.env` for local runs.
 
 ### 2. Start PostgreSQL and the API
 
