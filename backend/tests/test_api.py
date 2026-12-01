@@ -5,6 +5,16 @@ from app.security import create_access_token
 client = TestClient(app, headers={"Authorization": f"Bearer {create_access_token('1')}"})
 anonymous = TestClient(app)
 
+def verified_login(email, password):
+    challenge = anonymous.post("/api/v1/auth/token", data={"username": email, "password": password})
+    if challenge.status_code != 200:
+        return challenge
+    payload = challenge.json()
+    assert payload["requires_2fa"] is True
+    return anonymous.post("/api/v1/auth/login/verify", json={
+        "challenge_id": payload["challenge_id"], "code": payload["development_code"]
+    })
+
 def create_test_incident(priority="high"):
     return client.post("/api/v1/incidents", json={
         "title": "Payment API returning HTTP 503",
@@ -23,9 +33,7 @@ def test_authentication_is_required():
     assert anonymous.get("/api/v1/auth/me").status_code == 401
 
 def test_login_and_current_user():
-    response = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    response = verified_login("admin@test.local", "TestAdminPassword123!")
     assert response.status_code == 200
     token = response.json()["access_token"]
     me = anonymous.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
@@ -40,9 +48,7 @@ def test_admin_can_create_users_and_viewer_is_read_only():
     assert created.status_code == 201
     assert any(user["email"] == "viewer@example.test" for user in client.get("/api/v1/auth/users").json())
     assert any(event["action"] == "user.created" for event in client.get("/api/v1/audit").json())
-    viewer_token = anonymous.post("/api/v1/auth/token", data={
-        "username": "viewer@example.test", "password": "ViewerStrongPassword123!"
-    }).json()["access_token"]
+    viewer_token = verified_login("viewer@example.test", "ViewerStrongPassword123!").json()["access_token"]
     viewer = TestClient(app, headers={"Authorization": f"Bearer {viewer_token}"})
     assert viewer.get("/api/v1/incidents").status_code == 200
     assert viewer.post("/api/v1/incidents", json={"title":"Viewer cannot create","priority":"low"}).status_code == 403
@@ -98,9 +104,7 @@ def test_analyst_can_propose_but_not_approve_workflow():
     client.post("/api/v1/auth/users", json={
         "email": "analyst@example.test", "password": "AnalystStrongPassword123!", "role": "analyst"
     })
-    token = anonymous.post("/api/v1/auth/token", data={
-        "username": "analyst@example.test", "password": "AnalystStrongPassword123!"
-    }).json()["access_token"]
+    token = verified_login("analyst@example.test", "AnalystStrongPassword123!").json()["access_token"]
     analyst = TestClient(app, headers={"Authorization": f"Bearer {token}"})
     incident = analyst.post("/api/v1/incidents", json={"title":"API issue for review","priority":"high"})
     workflow = analyst.post("/api/v1/workflows", json={"incident_id":incident.json()["id"],"title":"Review API service"})
@@ -237,9 +241,7 @@ def test_password_change_requires_current_password_and_revokes_refresh_sessions(
         "username": "admin@test.local", "password": "TestAdminPassword123!"
     })
     assert old_login.status_code == 401
-    new_login = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "NewAdminPassword456!"
-    })
+    new_login = verified_login("admin@test.local", "NewAdminPassword456!")
     assert new_login.status_code == 200
     assert anonymous.post("/api/v1/auth/refresh", json={"refresh_token": refresh}).status_code == 401
 
