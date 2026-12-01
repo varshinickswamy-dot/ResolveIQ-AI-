@@ -154,3 +154,9 @@ def test_root_cause_returns_evidence_hypotheses():
     assert response.status_code == 200
     assert response.json()["hypotheses"][0]["candidate_category"] == "database"
     assert "not verified root causes" in response.json()["disclaimer"]
+
+def test_workflow_requires_existing_incident():
+    response = client.post("/api/v1/workflows", json={
+        "incident_id": 999999, "title": "Do not allow orphan workflow"
+    })
+    assert response.status_code == 404
