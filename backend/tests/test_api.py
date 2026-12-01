@@ -242,3 +242,29 @@ def test_password_change_requires_current_password_and_revokes_refresh_sessions(
     })
     assert new_login.status_code == 200
     assert anonymous.post("/api/v1/auth/refresh", json={"refresh_token": refresh}).status_code == 401
+
+
+def test_sla_assessment_handles_breach_risk_and_resolved_incidents():
+    from datetime import datetime, timedelta, timezone
+    from types import SimpleNamespace
+    from app.sla import assess_sla
+    now = datetime.now(timezone.utc)
+    breached = SimpleNamespace(id=1, title="Critical outage", priority="critical",
+        status="investigating", created_at=now-timedelta(hours=2))
+    at_risk = SimpleNamespace(id=2, title="High issue", priority="high",
+        status="open", created_at=now-timedelta(hours=3, minutes=30))
+    resolved = SimpleNamespace(id=3, title="Resolved", priority="critical",
+        status="resolved", created_at=now-timedelta(hours=4))
+    assert assess_sla(breached, now)["risk"] == "breached"
+    assert assess_sla(at_risk, now)["risk"] == "at_risk"
+    assert assess_sla(resolved, now)["risk"] == "not_applicable"
+
+def test_sla_overview_endpoint_returns_targets_and_incident_items():
+    incident = create_test_incident("critical")
+    response = client.get("/api/v1/sla/overview")
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["targets_hours"]["critical"] == 1
+    assert payload["summary"]["active_incidents"] >= 1
+    assert any(item["incident_id"] == incident.json()["id"] for item in payload["items"])
+    assert "not an ML prediction" in payload["method"]
