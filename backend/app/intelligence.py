@@ -43,3 +43,46 @@ def find_related_incidents(query: str, incidents: list, limit: int = 5) -> list:
          "priority": item.priority, "status": item.status, "similarity": round(float(score), 4)}
         for score, item in ranked[:limit] if score >= 0.05
     ]
+
+def build_root_cause_hypotheses(incident, log_lines: list[str], related: list[dict]) -> dict:
+    from .services import analyze_logs
+
+    analysis = analyze_logs(log_lines)
+    evidence = {}
+    for finding in analysis["findings"]:
+        for category in finding["categories"]:
+            if category == "unclassified":
+                continue
+            evidence.setdefault(category, {"log_lines": [], "related_incidents": []})
+            evidence[category]["log_lines"].append(finding)
+
+    for item in related:
+        category = item.get("category", "other")
+        if category and category != "other":
+            evidence.setdefault(category, {"log_lines": [], "related_incidents": []})
+            evidence[category]["related_incidents"].append(item)
+
+    if incident.category and incident.category != "other":
+        evidence.setdefault(incident.category, {"log_lines": [], "related_incidents": []})
+
+    hypotheses = []
+    for category, sources in evidence.items():
+        log_count = len(sources["log_lines"])
+        related_count = len(sources["related_incidents"])
+        context_match = int(category == incident.category)
+        score = (2 * log_count) + related_count + context_match
+        hypotheses.append({
+            "candidate_category": category,
+            "evidence_score": score,
+            "supporting_log_lines": [item["line_number"] for item in sources["log_lines"][:5]],
+            "related_incident_ids": [item["id"] for item in sources["related_incidents"][:5]],
+            "reason": f"{log_count} matching log indicators, {related_count} related incidents, {context_match} incident-context match"
+        })
+    hypotheses.sort(key=lambda item: item["evidence_score"], reverse=True)
+    return {
+        "incident_id": incident.id,
+        "hypotheses": hypotheses[:5],
+        "log_analysis": analysis,
+        "method": "evidence aggregation over rule-based log indicators and TF-IDF related incidents",
+        "disclaimer": "These are investigation hypotheses, not verified root causes. Evidence score is not a probability; an engineer must validate the underlying events."
+    }
