@@ -104,7 +104,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
    const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:email,password})});
    const data=await r.json();if(!r.ok)throw Error(data.detail||"Unable to sign in");
    if(!data.requires_2fa)throw Error("The server did not request the required second verification step.");
-   setChallengeId(data.challenge_id);setVerifyPurpose("login");setMode("verify");setMessage(data.message||"Check your email for a verification code.");setPassword("");
+   setChallengeId(data.challenge_id);setVerifyPurpose("login");setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
   }catch(err){setError(err instanceof Error?err.message:"Sign-in failed")}finally{setBusy(false)}
  }
  async function submitRegistration(e:FormEvent){
@@ -114,7 +114,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
   try{
    const r=await fetch(API+"/api/v1/auth/register/start",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({full_name:fullName,email,password,accept_terms:accepted})});
    const data=await r.json();if(!r.ok)throw Error(data.detail||"Registration could not be started.");
-   setChallengeId(data.challenge_id);setVerifyPurpose("registration");setMode("verify");setMessage(data.message||"A verification code has been sent to your email.");setPassword("");setConfirm("");
+   setChallengeId(data.challenge_id);setVerifyPurpose("registration");setMode("verify");setMessage((data.message||"A verification code has been sent to your email.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");setConfirm("");
   }catch(err){setError(err instanceof Error?err.message:"Registration failed")}finally{setBusy(false)}
  }
  async function submitCode(e:FormEvent){
@@ -128,7 +128,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
  }
  async function resendCode(){
   if(!challengeId)return;setBusy(true);setError("");setMessage("");
-  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code:"000000"})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage(data.message||"A new code has been sent.");}
+  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code:"000000"})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage((data.message||"A new code has been sent.")+(data.development_code?" Development code: "+data.development_code:""));}
   catch(err){setError(err instanceof Error?err.message:"Could not resend code")}finally{setBusy(false)}
  }
  return <div className="auth-screen auth-screen-pro" data-theme={theme}>
