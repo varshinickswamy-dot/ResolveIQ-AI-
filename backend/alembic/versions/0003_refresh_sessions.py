@@ -6,7 +6,7 @@ from alembic import op
 import sqlalchemy as sa
 
 revision = "0003_refresh_sessions"
-down_revision = "0002_actor_email"
+down_revision = "0003_workflow_fk"
 branch_labels = None
 depends_on = None
 
