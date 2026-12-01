@@ -2,45 +2,82 @@
 
 Base URL: `http://localhost:8000`; API prefix: `/api/v1`.
 
+Except for `GET /health` and `POST /api/v1/auth/token`, endpoints require an `Authorization: Bearer <access_token>` header.
+
+## Authentication and user administration
+
+| Method | Endpoint | Access | Purpose |
+|---|---|---|---|
+| POST | /api/v1/auth/token | Public | Issue a JWT access token |
+| GET | /api/v1/auth/me | Authenticated | Current account |
+| GET | /api/v1/auth/users | Admin | List users |
+| POST | /api/v1/auth/users | Admin | Create an account and assign a role |
+
+Token requests use form fields `username` (email) and `password`. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`.
+
+Example:
+
+```bash
+curl -X POST http://localhost:8000/api/v1/auth/token \
+  -H "Content-Type: application/x-www-form-urlencoded" \
+  --data-urlencode "username=admin@example.com" \
+  --data-urlencode "password=YOUR_PASSWORD"
+```
+
+Create users as an administrator:
+
+```json
+{
+  "email": "analyst@example.com",
+  "password": "A-unique-password-with-12+chars",
+  "role": "analyst"
+}
+```
+
+Allowed roles: `admin`, `analyst`, `viewer`. Passwords require at least 12 characters. Public registration is disabled.
+
+## Role permissions
+
+- **Admin:** all capabilities, user administration, audit access and workflow decisions.
+- **Analyst:** read operational data, create/update incidents, add knowledge articles and propose workflows.
+- **Viewer:** read-only operational access.
+
+## Operational endpoints
+
 | Method | Endpoint | Purpose |
 |---|---|---|
 | GET | /health | Service health |
 | GET | /api/v1/dashboard/summary | Incident and pending workflow counters |
 | GET | /api/v1/incidents | List incidents with filters and pagination |
-| POST | /api/v1/incidents | Create incident |
+| POST | /api/v1/incidents | Create incident (Admin/Analyst) |
 | GET | /api/v1/incidents/{id} | Get incident |
-| PATCH | /api/v1/incidents/{id} | Update incident |
-| POST | /api/v1/intelligence/classify | Classify incident text (trained model if available; transparent rules otherwise) |\n| POST | /api/v1/intelligence/root-cause | Return evidence-ranked root-cause hypotheses for an incident and log lines |\n| GET | /api/v1/incidents/{id}/related | Retrieve similar incidents using TF-IDF cosine similarity |\n| POST | /api/v1/logs/analyze | Analyze pasted log lines (maximum 500) |
+| PATCH | /api/v1/incidents/{id} | Update incident (Admin/Analyst) |
+| POST | /api/v1/intelligence/classify | Classify incident text |
+| GET | /api/v1/incidents/{id}/related | Retrieve similar incidents |
+| POST | /api/v1/intelligence/root-cause | Return evidence-ranked root-cause hypotheses |
+| POST | /api/v1/logs/analyze | Analyze up to 500 log lines |
 | GET | /api/v1/knowledge | List knowledge articles |
-| POST | /api/v1/knowledge | Add knowledge article |
+| POST | /api/v1/knowledge | Add article (Admin/Analyst) |
 | GET | /api/v1/knowledge/search?q=... | Keyword search |
 | GET | /api/v1/workflows | List workflow proposals |
-| POST | /api/v1/workflows | Propose workflow for an incident |
-| POST | /api/v1/workflows/{id}/approve | Record human approval |
-| POST | /api/v1/workflows/{id}/reject | Record human rejection |
-| GET | /api/v1/audit | List recent audit events |
+| POST | /api/v1/workflows | Propose workflow (Admin/Analyst) |
+| POST | /api/v1/workflows/{id}/approve | Record approval (Admin) |
+| POST | /api/v1/workflows/{id}/reject | Record rejection (Admin) |
+| GET | /api/v1/audit | List recent audit events (Admin) |
 
 ## Incident filters
+
 `GET /api/v1/incidents?status=open&priority=critical&category=application&q=payment&limit=50&offset=0`
 
-Supported statuses: `open`, `investigating`, `resolved`, `closed`. Priorities: `low`, `medium`, `high`, `critical`.
+Statuses: `open`, `investigating`, `resolved`, `closed`. Priorities: `low`, `medium`, `high`, `critical`.
 
-## Example: create incident
-```json
-{
-  "title": "Payment API returning HTTP 503",
-  "description": "Checkout requests intermittently fail",
-  "category": "application",
-  "priority": "high",
-  "source": "manual"
-}
-```
+## Intelligence notes
 
-## Example: approve workflow
-```json
-{ "reviewer": "Operations Analyst" }
-```
+- The classifier loads `backend/artifacts/incident_classifier.joblib` when present; otherwise it uses a transparent keyword fallback.
+- Related-incident matching uses TF-IDF cosine similarity.
+- Root-cause analysis aggregates rule-based log indicators and related incident categories. Evidence scores are not probabilities and must be validated by an engineer.
+- Knowledge retrieval currently uses keyword matching; semantic vector retrieval is not yet implemented.
 
-Approval/rejection is recorded in the application database and audit trail. It does not execute a remediation action.
+## Safety
 
-Interactive OpenAPI documentation is available at `/docs`. Authentication and production-grade authorization are not yet implemented.
+Workflow approval/rejection records the decision only. No external remediation command is executed. Authentication uses JWT bearer tokens and Argon2 password hashes. Use HTTPS, a strong `SECRET_KEY`, rate limiting and operational security controls before public deployment.
