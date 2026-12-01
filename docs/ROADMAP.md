@@ -29,7 +29,7 @@
 - [x] Persistent per-account and per-client failed-login throttling with a configurable lockout window.\n- [x] Authenticated password change with current-password verification and refresh-session revocation.\n- [ ] Password reset and recovery flow (requires verified email delivery).
 - [ ] Production secrets management and deployment review.
 
-## Stage 4 — AI intelligence
+## Stage 4 — AI intelligence\n- [x] Priority-based SLA exposure monitor with breach and at-risk calculations (transparent policy baseline, not ML).
 - [ ] Evaluate classifier on a larger, reviewed, real-world labelled dataset.
 - [ ] Incident severity and SLA breach prediction.
 - [ ] Duplicate and related incident evaluation.
