@@ -17,3 +17,5 @@
 
 
 .role-summary{display:grid;gap:7px}.role-summary b{font-size:11px;color:#e1e8f4;margin-top:8px}.role-summary p{font-size:10px;color:#91a0b5;line-height:1.6;margin:0}.role-summary p:not(:last-child){padding-bottom:10px;border-bottom:1px solid #263349}
+
+.sla-targets{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}.sla-targets>div{display:flex;justify-content:space-between;align-items:center;border:1px solid #263349;border-radius:8px;padding:12px;background:#0e1928}.sla-targets b{font:700 16px Manrope;color:#e6edf8}@media(max-width:600px){.sla-targets{grid-template-columns:repeat(2,minmax(0,1fr))}}
