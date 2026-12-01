@@ -11,20 +11,26 @@ branch_labels = None
 depends_on = None
 
 def upgrade():
-    op.create_table(
-        "login_attempts",
-        sa.Column("id", sa.Integer(), primary_key=True),
-        sa.Column("email", sa.String(length=255), nullable=False),
-        sa.Column("client_ip", sa.String(length=64), nullable=False),
-        sa.Column("succeeded", sa.Boolean(), nullable=False, server_default=sa.false()),
-        sa.Column("attempted_at", sa.DateTime(timezone=True), nullable=False),
-    )
-    op.create_index("ix_login_attempts_email", "login_attempts", ["email"])
-    op.create_index("ix_login_attempts_client_ip", "login_attempts", ["client_ip"])
-    op.create_index("ix_login_attempts_attempted_at", "login_attempts", ["attempted_at"])
+    bind = op.get_bind()
+    if not sa.inspect(bind).has_table("login_attempts"):
+        op.create_table(
+            "login_attempts",
+            sa.Column("id", sa.Integer(), primary_key=True),
+            sa.Column("email", sa.String(length=255), nullable=False),
+            sa.Column("client_ip", sa.String(length=64), nullable=False),
+            sa.Column("succeeded", sa.Boolean(), nullable=False, server_default=sa.false()),
+            sa.Column("attempted_at", sa.DateTime(timezone=True), nullable=False),
+        )
+    inspector = sa.inspect(bind)
+    existing_indexes = {item["name"] for item in inspector.get_indexes("login_attempts")}
+    for name, columns in (
+        ("ix_login_attempts_email", ["email"]),
+        ("ix_login_attempts_client_ip", ["client_ip"]),
+        ("ix_login_attempts_attempted_at", ["attempted_at"]),
+    ):
+        if name not in existing_indexes:
+            op.create_index(name, "login_attempts", columns)
 
 def downgrade():
-    op.drop_index("ix_login_attempts_attempted_at", table_name="login_attempts")
-    op.drop_index("ix_login_attempts_client_ip", table_name="login_attempts")
-    op.drop_index("ix_login_attempts_email", table_name="login_attempts")
-    op.drop_table("login_attempts")
+    if sa.inspect(op.get_bind()).has_table("login_attempts"):
+        op.drop_table("login_attempts")
