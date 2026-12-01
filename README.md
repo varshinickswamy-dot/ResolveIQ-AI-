@@ -1,5 +1,78 @@
 # ResolveIQ AI
 
-Enterprise AI-powered intelligent operations, root-cause analysis and workflow automation platform.
+**Enterprise AI-Powered Intelligent Operations, Root-Cause Analysis and Workflow Automation Platform**
 
-The initial project foundation is being established. See `docs/PROJECT_SPECIFICATION.md` for the scope, architecture, modules and implementation roadmap.
+ResolveIQ AI is an individual final-year engineering project combining incident management, operational log analysis, machine-learning triage, knowledge retrieval and human-approved workflow automation.
+
+> **Status: Initial MVP foundation.** This repository contains a working API foundation and frontend starter. Production LLM, vector search, trained ML, live telemetry and cloud deployment are planned extensions, not completed features.
+
+## Problem
+Organizations receive operational incidents from applications, infrastructure, employees and customers. Manual triage slows response, hides recurring patterns and makes knowledge difficult to reuse.
+
+## Proposed solution
+- Incident creation, tracking, filtering and prioritization.
+- Structured log ingestion and baseline rule-based analysis.
+- Knowledge article storage and keyword retrieval foundation.
+- Workflow proposals with explicit human approval.
+- Operational dashboard and API health visibility.
+- Extension points for ML classification, RAG and root-cause analysis.
+
+## Technology
+- **Frontend:** React, TypeScript, Vite, responsive CSS.
+- **Backend:** Python, FastAPI, Pydantic.
+- **Persistence:** SQLAlchemy with SQLite locally; PostgreSQL planned.
+- **AI roadmap:** scikit-learn, embeddings, pgvector and LLM provider adapter.
+- **Operations:** Docker Compose, pytest and GitHub Actions.
+
+## Quick start
+
+### Backend
+```bash
+cd backend
+python -m venv .venv
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+# macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+# Copy ../.env.example to .env in this backend directory
+uvicorn app.main:app --reload
+```
+API docs: http://127.0.0.1:8000/docs
+
+### Frontend
+```bash
+cd frontend
+npm install
+npm run dev
+```
+Open http://localhost:5173. The frontend expects the API at http://localhost:8000.
+
+### Docker
+```bash
+docker compose up --build
+```
+
+## API
+- `GET /health`
+- `GET /api/v1/dashboard/summary`
+- `GET|POST /api/v1/incidents`
+- `GET|PATCH /api/v1/incidents/{id}`
+- `POST /api/v1/logs/analyze`
+- `GET|POST /api/v1/knowledge`
+- `GET /api/v1/knowledge/search?q=...`
+- `POST /api/v1/workflows`
+- `POST /api/v1/workflows/{id}/approve`
+
+## Documentation
+- [Project specification](docs/PROJECT_SPECIFICATION.md)
+- [Architecture](docs/ARCHITECTURE.md)
+- [API guide](docs/API.md)
+- [Implementation roadmap](docs/ROADMAP.md)
+
+## Tests
+```bash
+cd backend && pytest -q
+cd frontend && npm install && npm run build
+```
+
+## Safety and limitations
+This is a development starter, not a production incident-response system. Do not connect it to real infrastructure or execute remediation commands. Workflow approval currently records a simulated approval only. Before handling real organizational data, implement authentication, authorization, migrations, rate limiting, secrets management, backups, security testing and production monitoring.
