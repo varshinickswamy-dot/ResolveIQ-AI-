@@ -43,8 +43,8 @@ The repository supports a single-project Vercel deployment: the Vite frontend is
 - Output directory: `frontend/dist`.
 - Install command: `npm install --prefix frontend`.
 - Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL` matching the administrator account's email.
-- Configure SMTP for email-based two-step login verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public self-registration is disabled; only the administrator provisions user accounts.
+- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL=admin@gmail.com.
+- Configure SMTP for email-based two-step login verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public registration is available for standard users; registrations are email-verified and receive the Viewer role. The reserved admin@gmail.com account is provisioned separately.
 - Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
 - Set the Vercel Python runtime to Python 3.12 if prompted.
 
@@ -56,7 +56,7 @@ Run migrations once against the managed database from a trusted local environmen
 cd backend
 pip install -r requirements.txt
 alembic upgrade head
-python -m scripts.create_admin --email admin@resolveiq.local
+python -m scripts.create_admin
 ```
 
 Do not run migrations on every serverless request or store SQLite data in the Vercel function filesystem; function filesystems are not durable. Use the database provider's pooled connection string and keep credentials in Vercel Environment Variables, never in Git.
@@ -167,14 +167,14 @@ npm run dev
 | Manage users and roles | Yes | No | No |
 | View audit log | Yes | No | No |
 
-Public self-registration is disabled. The single administrator signs in with username `admin` and the secure password chosen during bootstrap; `ADMIN_EMAIL` must match that account. The administrator alone can provision, change roles, disable, and delete non-admin accounts and inspect the global audit log. All sign-ins require the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
+Public registration is available to standard users with email OTP verification and the Viewer role. The reserved administrator account is `admin@gmail.com`; it cannot register through the public form and is provisioned once with `python -m scripts.create_admin`. Admin can sign in using username `admin` or `admin@gmail.com`, then complete email OTP verification. The administrator alone can provision, change roles, disable, and delete non-admin accounts and inspect the global audit log. All sign-ins require the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
 
 ## API reference
 
 Interactive OpenAPI documentation: http://localhost:8000/docs
 
 - `GET /health`
-- Public self-registration is disabled; accounts are created by an administrator.
+- `POST /api/v1/auth/register/start` and `/register/verify` support email-verified Viewer registration. The reserved admin email cannot register publicly.
 - `POST /api/v1/auth/token` (password step; issues an email challenge)
 - `POST /api/v1/auth/login/verify` (second factor; returns tokens only after successful verification)
 - `POST /api/v1/auth/resend-code`
