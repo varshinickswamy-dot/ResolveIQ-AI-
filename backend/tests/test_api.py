@@ -194,3 +194,25 @@ def test_refresh_endpoint_rejects_access_token():
     }).json()["access_token"]
     response = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": access})
     assert response.status_code == 401
+
+
+def test_login_throttles_repeated_invalid_passwords():
+    for _ in range(5):
+        response = anonymous.post("/api/v1/auth/token", data={
+            "username": "admin@test.local", "password": "WrongPassword123!"
+        })
+        assert response.status_code == 401
+    locked = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert locked.status_code == 429
+    assert int(locked.headers["Retry-After"]) > 0
+
+def test_successful_login_clears_prior_failed_attempts():
+    anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "WrongPassword123!"
+    })
+    success = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert success.status_code == 200
