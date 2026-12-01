@@ -10,7 +10,7 @@ from app.security import hash_password
 
 def main():
     parser = argparse.ArgumentParser(description="Create the single ResolveIQ administrator after migrations.")
-    parser.add_argument("--email", default=settings.admin_email)
+    parser.add_argument("--email", default=settings.admin_email, help="Must match ADMIN_EMAIL (default: admin@gmail.com)")
     args = parser.parse_args()
     password = getpass("Administrator password (minimum 16 characters): ")
     confirm = getpass("Confirm password: ")
@@ -21,6 +21,8 @@ def main():
         if existing_admin:
             raise SystemExit(f"An administrator already exists: {existing_admin.email}. Use account recovery/change-password instead.")
         email = args.email.strip().lower()
+        if email != settings.admin_email.strip().lower():
+            raise SystemExit(f"Administrator email is fixed by ADMIN_EMAIL: {settings.admin_email}")
         if db.scalar(select(User).where(User.email == email)):
             raise SystemExit("That email already belongs to an account.")
         db.add(User(email=email, full_name="ResolveIQ Administrator",
