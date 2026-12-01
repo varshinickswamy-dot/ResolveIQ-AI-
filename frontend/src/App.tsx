@@ -89,7 +89,7 @@ export default function App(){
 }
 
 function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTheme:(v:(current:"dark"|"light")=>"dark"|"light")=>void;onAuthenticated:(data:any)=>void}){
- const [mode,setMode]=useState<"login"|"register"|"verify">("login");
+ const [mode,setMode]=useState<"login"|"register"|"verify"|"forgot">("login");
  const [verifyPurpose,setVerifyPurpose]=useState<"login"|"registration">("login");
  const [fullName,setFullName]=useState("");
  const [confirmPassword,setConfirmPassword]=useState("");
@@ -102,6 +102,11 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
  const [error,setError]=useState("");
  const [message,setMessage]=useState("");
  const [showPassword,setShowPassword]=useState(false);
+ const [forgotStep,setForgotStep]=useState<"email"|"reset">("email");
+ const [forgotChallenge,setForgotChallenge]=useState<number|null>(null);
+ const [forgotCode,setForgotCode]=useState("");
+ const [resetPassword,setResetPassword]=useState("");
+ const [resetConfirm,setResetConfirm]=useState("");
  async function submitLogin(e:FormEvent){
   e.preventDefault();setBusy(true);setError("");setMessage("");
   try{
@@ -122,6 +127,9 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
    setChallengeId(data.challenge_id);setVerifyPurpose("registration");setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");setConfirmPassword("");
   }catch(err){setError(err instanceof Error?err.message:"Registration failed")}finally{setBusy(false)}
  }
+
+ async function submitForgotEmail(e:FormEvent){e.preventDefault();setBusy(true);setError("");setMessage("");try{const r=await fetch(API+"/api/v1/auth/password/forgot",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({email})});const data=await readApiResponse(r);if(!data.challenge_id)throw Error("If this email belongs to an active account, a reset code will be sent. Check your email or contact your workspace administrator.");setForgotChallenge(data.challenge_id);setForgotStep("reset");setMessage(data.message+(data.development_code?" Development code: "+data.development_code:""));}catch(err){setError(err instanceof Error?err.message:"Could not start password reset")}finally{setBusy(false)}}
+ async function submitPasswordReset(e:FormEvent){e.preventDefault();if(!forgotChallenge)return;if(resetPassword.length<12){setError("Use at least 12 characters for your new password.");return}if(resetPassword!==resetConfirm){setError("New passwords do not match.");return}setBusy(true);setError("");try{const r=await fetch(API+"/api/v1/auth/password/reset",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:forgotChallenge,code:forgotCode,new_password:resetPassword})});const data=await readApiResponse(r);setMode("login");setForgotStep("email");setForgotChallenge(null);setForgotCode("");setResetPassword("");setResetConfirm("");setPassword("");setMessage(data.message||"Password reset successfully. Sign in with your new password.");}catch(err){setError(err instanceof Error?err.message:"Password reset failed")}finally{setBusy(false)}}
  async function submitCode(e:FormEvent){
   e.preventDefault();if(!challengeId)return;setBusy(true);setError("");
   try{
@@ -147,7 +155,13 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
    </section>
    <section className="auth-form-panel">
     <div className="auth-form-top"><span>WORKSPACE ACCESS</span><button type="button" className="icon-btn theme-toggle" aria-label="Toggle appearance" onClick={()=>setTheme(v=>v==="dark"?"light":"dark")}>{theme==="dark"?<Sun/>:<Moon/>}</button></div>
-    {mode==="verify"?<form className="auth-card-pro" onSubmit={submitCode}>
+    {mode==="forgot"?<form className="auth-card-pro" onSubmit={forgotStep==="email"?submitForgotEmail:submitPasswordReset}>
+      <div className="auth-step-icon"><LockKeyhole size={23}/></div><div className="eyebrow">ACCOUNT RECOVERY · SECURE RESET</div><h1>{forgotStep==="email"?"Forgot password?":"Create a new password."}</h1><p>{forgotStep==="email"?"Enter your registered email. We’ll send a one-time code if an active account matches.":"Enter the six-digit code sent to "+email+" and choose a new password."}</p>
+      {forgotStep==="email"?<label className="field-label">Registered email address<input type="email" autoComplete="email" required value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>:<><label className="field-label">Six-digit verification code<input className="otp-field" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={forgotCode} onChange={e=>setForgotCode(e.target.value.replace(/\\D/g,"").slice(0,6))} placeholder="000000"/></label><label className="field-label">New password<input type={showPassword?"text":"password"} autoComplete="new-password" minLength={12} maxLength={128} required value={resetPassword} onChange={e=>setResetPassword(e.target.value)} placeholder="At least 12 characters"/></label><label className="field-label">Confirm new password<input type={showPassword?"text":"password"} autoComplete="new-password" minLength={12} maxLength={128} required value={resetConfirm} onChange={e=>setResetConfirm(e.target.value)} placeholder="Re-enter new password"/></label></>}
+      {message&&<div className="auth-success">{message}</div>}{error&&<div className="auth-error">{error}</div>}
+      <button className="primary auth-submit" disabled={busy||(forgotStep==="email"?!email:forgotCode.length!==6||!resetPassword||!resetConfirm)}>{busy?"Please wait…":forgotStep==="email"?"Send reset code":"Reset password"} <ArrowRight size={16}/></button>
+      <div className="auth-switch"><button type="button" className="auth-link-button" onClick={()=>{setMode("login");setForgotStep("email");setError("");setMessage("")}}>Back to login</button></div>
+    </form>:mode==="verify"?<form className="auth-card-pro" onSubmit={submitCode}>
       <div className="auth-step-icon"><Mail size={23}/></div><div className="eyebrow">STEP 2 OF 2 · EMAIL CONFIRMATION</div><h1>Verify it's you.</h1><p>Enter the six-digit code sent to <strong>{email}</strong>. The code expires in 10 minutes.</p>
       <label className="field-label">Verification code<input className="otp-field" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} required value={code} onChange={e=>setCode(e.target.value.replace(/\D/g,"").slice(0,6))} placeholder="000000"/></label>
       {message&&<div className="auth-success">{message}</div>}{error&&<div className="auth-error">{error}</div>}
@@ -168,7 +182,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
     </form>:<form className="auth-card-pro" onSubmit={submitLogin}>
       <div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in to continue to your operational intelligence workspace.</p>
       <label className="field-label">Administrator username or work email<input type="text" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin or you@company.com"/></label>
-      <label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
+      <div className="auth-field-heading"><span>Password</span><button type="button" className="auth-link-button" onClick={()=>{setMode("forgot");setForgotStep("email");setError("");setMessage("")}}>Forgot password?</button></div><label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
       {error&&<div className="auth-error">{error}</div>}
       <button className="primary auth-submit" disabled={busy||!email||!password}>{busy?"Checking credentials…":"Continue securely"} <ArrowRight size={16}/></button>
       <div className="auth-switch">New to ResolveIQ? <button type="button" className="auth-link-button" onClick={()=>{setMode("register");setError("");setMessage("");setPassword("");setConfirmPassword("")}}>Create an account</button></div>
