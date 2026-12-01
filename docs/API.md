@@ -10,7 +10,7 @@ Base URL: `http://localhost:8000`; API prefix: `/api/v1`.
 | POST | /api/v1/incidents | Create incident |
 | GET | /api/v1/incidents/{id} | Get incident |
 | PATCH | /api/v1/incidents/{id} | Update incident |
-| POST | /api/v1/logs/analyze | Analyze pasted log lines (maximum 500) |
+| POST | /api/v1/intelligence/classify | Classify incident text (trained model if available; transparent rules otherwise) |\n| GET | /api/v1/incidents/{id}/related | Retrieve similar incidents using TF-IDF cosine similarity |\n| POST | /api/v1/logs/analyze | Analyze pasted log lines (maximum 500) |
 | GET | /api/v1/knowledge | List knowledge articles |
 | POST | /api/v1/knowledge | Add knowledge article |
 | GET | /api/v1/knowledge/search?q=... | Keyword search |
