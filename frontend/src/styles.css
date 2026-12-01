@@ -175,3 +175,5 @@ table{color:var(--ink)}th{background:var(--surface-soft);color:var(--subtle)}td{
 @media(prefers-reduced-motion:no-preference){
  .primary,.nav,.icon-btn,.panel,.stat{transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease}
 }
+
+.auth-brand-row{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}.auth-brand-row .auth-brand{margin-bottom:28px}.auth-card{position:relative}
