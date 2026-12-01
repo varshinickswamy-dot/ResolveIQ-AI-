@@ -1,15 +1,14 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from .config import settings
-from .database import Base, engine
-from . import models
 from .routers import api
+from .auth import auth_router
 
-Base.metadata.create_all(bind=engine)
-app = FastAPI(title=settings.app_name, version="0.1.0",
-              description="Development MVP foundation for enterprise incident intelligence.")
+app = FastAPI(title=settings.app_name, version="0.2.0",
+              description="Incident intelligence platform with authenticated, role-gated operations.")
 app.add_middleware(CORSMiddleware, allow_origins=settings.allowed_origins,
                    allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+app.include_router(auth_router, prefix=settings.api_v1_prefix)
 app.include_router(api, prefix=settings.api_v1_prefix)
 
 @app.get("/health")
