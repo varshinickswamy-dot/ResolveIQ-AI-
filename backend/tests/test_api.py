@@ -160,3 +160,37 @@ def test_workflow_requires_existing_incident():
         "incident_id": 999999, "title": "Do not allow orphan workflow"
     })
     assert response.status_code == 404
+
+
+def test_refresh_token_rotation_rejects_reuse():
+    login = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert login.status_code == 200
+    original = login.json()["refresh_token"]
+    rotated = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": original})
+    assert rotated.status_code == 200
+    assert rotated.json()["access_token"]
+    replacement = rotated.json()["refresh_token"]
+    assert replacement != original
+    reused = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": original})
+    assert reused.status_code == 401
+    next_rotation = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": replacement})
+    assert next_rotation.status_code == 200
+
+def test_logout_revokes_refresh_token():
+    login = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    refresh_token = login.json()["refresh_token"]
+    logged_out = anonymous.post("/api/v1/auth/logout", json={"refresh_token": refresh_token})
+    assert logged_out.status_code == 204
+    after_logout = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": refresh_token})
+    assert after_logout.status_code == 401
+
+def test_refresh_endpoint_rejects_access_token():
+    access = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    }).json()["access_token"]
+    response = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": access})
+    assert response.status_code == 401
