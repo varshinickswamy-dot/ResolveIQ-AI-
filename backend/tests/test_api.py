@@ -258,26 +258,12 @@ def test_sla_overview_endpoint_returns_targets_and_incident_items():
     assert "not an ML prediction" in payload["method"]
 
 
-def test_public_registration_requires_email_verification_and_defaults_to_viewer():
-    started = anonymous.post("/api/v1/auth/register/start", json={
-        "full_name": "New Analyst",
-        "email": "new-user@example.test",
-        "password": "StrongPassword123!",
-        "accept_terms": True,
+def test_public_registration_is_disabled_and_admin_must_provision_accounts():
+    response = anonymous.post("/api/v1/auth/register/start", json={
+        "full_name": "New Analyst", "email": "new-user@example.test",
+        "password": "StrongPassword123!", "accept_terms": True,
     })
-    assert started.status_code == 202
-    challenge = started.json()
-    assert challenge["development_code"]
-    verified = anonymous.post("/api/v1/auth/register/verify", json={
-        "challenge_id": challenge["challenge_id"], "code": challenge["development_code"]
-    })
-    assert verified.status_code == 200
-    assert verified.json()["user"]["role"] == "viewer"
-    assert verified.json()["user"]["full_name"] == "New Analyst"
-    assert verified.json()["access_token"]
-    assert anonymous.post("/api/v1/auth/register/verify", json={
-        "challenge_id": challenge["challenge_id"], "code": challenge["development_code"]
-    }).status_code == 400
+    assert response.status_code == 403
 
 
 def test_login_requires_second_factor_before_tokens_are_issued():
@@ -305,3 +291,26 @@ def test_registration_rejects_unaccepted_terms():
         "password": "StrongPassword123!", "accept_terms": False
     })
     assert response.status_code == 422
+
+
+def test_admin_username_alias_and_non_admin_user_controls(monkeypatch):
+    from app.config import settings
+    monkeypatch.setattr(settings, "admin_email", "admin@test.local")
+    password_step = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin", "password": "TestAdminPassword123!"
+    })
+    assert password_step.status_code == 200
+    assert password_step.json()["requires_2fa"] is True
+    created = client.post("/api/v1/auth/users", json={
+        "email": "controls@example.test", "password": "ControlsStrongPassword123!", "role": "analyst"
+    })
+    assert created.status_code == 201
+    token = verified_login("controls@example.test", "ControlsStrongPassword123!").json()["access_token"]
+    analyst = TestClient(app, headers={"Authorization": f"Bearer {token}"})
+    user_id = created.json()["id"]
+    assert analyst.patch(f"/api/v1/auth/users/{user_id}", json={"is_active": False}).status_code == 403
+    assert analyst.delete(f"/api/v1/auth/users/{user_id}").status_code == 403
+    assert analyst.get("/api/v1/audit").status_code == 403
+    assert client.patch(f"/api/v1/auth/users/{user_id}", json={"role": "viewer"}).status_code == 200
+    assert client.patch(f"/api/v1/auth/users/{user_id}", json={"is_active": False}).json()["is_active"] is False
+    assert client.delete(f"/api/v1/auth/users/{user_id}").status_code == 204
