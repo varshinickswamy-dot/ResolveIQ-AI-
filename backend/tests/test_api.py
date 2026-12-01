@@ -270,3 +270,52 @@ def test_sla_overview_endpoint_returns_targets_and_incident_items():
     assert payload["summary"]["active_incidents"] >= 1
     assert any(item["incident_id"] == incident.json()["id"] for item in payload["items"])
     assert "not an ML prediction" in payload["method"]
+
+
+def test_public_registration_requires_email_verification_and_defaults_to_viewer():
+    started = anonymous.post("/api/v1/auth/register/start", json={
+        "full_name": "New Analyst",
+        "email": "new-user@example.test",
+        "password": "StrongPassword123!",
+        "accept_terms": True,
+    })
+    assert started.status_code == 202
+    challenge = started.json()
+    assert challenge["development_code"]
+    verified = anonymous.post("/api/v1/auth/register/verify", json={
+        "challenge_id": challenge["challenge_id"], "code": challenge["development_code"]
+    })
+    assert verified.status_code == 200
+    assert verified.json()["user"]["role"] == "viewer"
+    assert verified.json()["user"]["full_name"] == "New Analyst"
+    assert verified.json()["access_token"]
+    assert anonymous.post("/api/v1/auth/register/verify", json={
+        "challenge_id": challenge["challenge_id"], "code": challenge["development_code"]
+    }).status_code == 400
+
+
+def test_login_requires_second_factor_before_tokens_are_issued():
+    password_step = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert password_step.status_code == 200
+    payload = password_step.json()
+    assert payload["requires_2fa"] is True
+    assert "access_token" not in payload
+    wrong = anonymous.post("/api/v1/auth/login/verify", json={
+        "challenge_id": payload["challenge_id"], "code": "111111"
+    })
+    assert wrong.status_code == 400
+    verified = anonymous.post("/api/v1/auth/login/verify", json={
+        "challenge_id": payload["challenge_id"], "code": payload["development_code"]
+    })
+    assert verified.status_code == 200
+    assert verified.json()["access_token"]
+
+
+def test_registration_rejects_unaccepted_terms():
+    response = anonymous.post("/api/v1/auth/register/start", json={
+        "full_name": "New User", "email": "terms@example.test",
+        "password": "StrongPassword123!", "accept_terms": False
+    })
+    assert response.status_code == 422
