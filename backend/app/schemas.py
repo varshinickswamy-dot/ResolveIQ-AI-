@@ -45,3 +45,7 @@ class WorkflowDecision(BaseModel):
 
 class IncidentClassifyRequest(BaseModel):
     text: str = Field(min_length=5, max_length=10000)
+
+class RootCauseRequest(BaseModel):
+    incident_id: int
+    lines: list[str] = Field(min_length=1, max_length=500)
