@@ -1,10 +1,9 @@
-import os
-os.environ.setdefault("DATABASE_URL", "sqlite:///./test_resolveiq.db")
-
 from fastapi.testclient import TestClient
 from app.main import app
+from app.security import create_access_token
 
-client = TestClient(app)
+client = TestClient(app, headers={"Authorization": f"Bearer {create_access_token('1')}"})
+anonymous = TestClient(app)
 
 def create_test_incident(priority="high"):
     return client.post("/api/v1/incidents", json={
@@ -15,9 +14,37 @@ def create_test_incident(priority="high"):
     })
 
 def test_health():
-    response = client.get("/health")
+    response = anonymous.get("/health")
     assert response.status_code == 200
     assert response.json()["status"] == "ok"
+
+def test_authentication_is_required():
+    assert anonymous.get("/api/v1/incidents").status_code == 401
+    assert anonymous.get("/api/v1/auth/me").status_code == 401
+
+def test_login_and_current_user():
+    response = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert response.status_code == 200
+    token = response.json()["access_token"]
+    me = anonymous.get("/api/v1/auth/me", headers={"Authorization": f"Bearer {token}"})
+    assert me.status_code == 200
+    assert me.json()["role"] == "admin"
+    assert "hashed_password" not in me.json()
+
+def test_admin_can_create_users_and_viewer_is_read_only():
+    created = client.post("/api/v1/auth/users", json={
+        "email": "viewer@example.test", "password": "ViewerStrongPassword123!", "role": "viewer"
+    })
+    assert created.status_code == 201
+    viewer_token = anonymous.post("/api/v1/auth/token", data={
+        "username": "viewer@example.test", "password": "ViewerStrongPassword123!"
+    }).json()["access_token"]
+    viewer = TestClient(app, headers={"Authorization": f"Bearer {viewer_token}"})
+    assert viewer.get("/api/v1/incidents").status_code == 200
+    assert viewer.post("/api/v1/incidents", json={"title":"Viewer cannot create","priority":"low"}).status_code == 403
+    assert viewer.get("/api/v1/audit").status_code == 403
 
 def test_create_and_list_incident():
     created = create_test_incident()
@@ -63,6 +90,19 @@ def test_workflow_approval_and_audit_trail():
     assert audit.status_code == 200
     assert any(event["action"] == "workflow.approved" for event in audit.json())
 
+def test_analyst_can_propose_but_not_approve_workflow():
+    client.post("/api/v1/auth/users", json={
+        "email": "analyst@example.test", "password": "AnalystStrongPassword123!", "role": "analyst"
+    })
+    token = anonymous.post("/api/v1/auth/token", data={
+        "username": "analyst@example.test", "password": "AnalystStrongPassword123!"
+    }).json()["access_token"]
+    analyst = TestClient(app, headers={"Authorization": f"Bearer {token}"})
+    incident = analyst.post("/api/v1/incidents", json={"title":"API issue for review","priority":"high"})
+    workflow = analyst.post("/api/v1/workflows", json={"incident_id":incident.json()["id"],"title":"Review API service"})
+    assert workflow.status_code == 201
+    assert analyst.post(f"/api/v1/workflows/{workflow.json()['id']}/approve", json={"reviewer":"Analyst"}).status_code == 403
+
 def test_workflow_rejection():
     incident = create_test_incident()
     workflow = client.post("/api/v1/workflows", json={
@@ -104,11 +144,8 @@ def test_root_cause_returns_evidence_hypotheses():
     })
     response = client.post("/api/v1/intelligence/root-cause", json={
         "incident_id": incident.json()["id"],
-        "lines": [
-            "ERROR database connection refused",
-            "ERROR database connection pool exhausted",
-            "INFO health check completed"
-        ]
+        "lines": ["ERROR database connection refused", "ERROR database connection pool exhausted",
+                  "INFO health check completed"]
     })
     assert response.status_code == 200
     assert response.json()["hypotheses"][0]["candidate_category"] == "database"
