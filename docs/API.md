@@ -8,14 +8,15 @@ Health, registration, password login, OTP verification and refresh are public au
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | /api/v1/auth/register/start | Public | Start email-verified Viewer registration |
-| POST | /api/v1/auth/register/verify | Public | Verify registration email and activate account |
+| — | Public registration | Disabled | Only the administrator provisions accounts |
 | POST | /api/v1/auth/token | Public | Verify password and issue a login OTP challenge |
 | POST | /api/v1/auth/login/verify | Public | Verify email OTP and issue JWT tokens |
 | POST | /api/v1/auth/resend-code | Public | Resend an active email verification code |
 | GET | /api/v1/auth/me | Authenticated | Current account |
 | GET | /api/v1/auth/users | Admin | List users |
-| POST | /api/v1/auth/users | Admin | Create an account and assign a role |
+| POST | /api/v1/auth/users | Admin | Create an Analyst or Viewer account |
+| PATCH | /api/v1/auth/users/{id} | Admin | Change role or enable/disable an account |
+| DELETE | /api/v1/auth/users/{id} | Admin | Delete a non-admin account; audit history is retained |
 
 Token requests use form fields `username` (email) and `password`. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`. Login requires a second email OTP factor; OTPs expire after 10 minutes, are single-use and allow at most five verification attempts. Configure SMTP environment variables for production email delivery.
 
