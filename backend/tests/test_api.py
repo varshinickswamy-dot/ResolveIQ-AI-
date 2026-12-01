@@ -95,3 +95,21 @@ def test_related_incident_similarity():
     assert response.status_code == 200
     assert response.json()["method"] == "TF-IDF cosine similarity"
     assert len(response.json()["results"]) >= 1
+
+def test_root_cause_returns_evidence_hypotheses():
+    incident = client.post("/api/v1/incidents", json={
+        "title": "Database connection pool failure",
+        "description": "Checkout cannot reach PostgreSQL",
+        "category": "database", "priority": "critical"
+    })
+    response = client.post("/api/v1/intelligence/root-cause", json={
+        "incident_id": incident.json()["id"],
+        "lines": [
+            "ERROR database connection refused",
+            "ERROR database connection pool exhausted",
+            "INFO health check completed"
+        ]
+    })
+    assert response.status_code == 200
+    assert response.json()["hypotheses"][0]["candidate_category"] == "database"
+    assert "not verified root causes" in response.json()["disclaimer"]
