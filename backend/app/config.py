@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-change-this-secret-key-before-deployment"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
+    admin_email: str = "admin@resolveiq.local"
+    admin_username: str = "admin"
     login_max_failed_attempts: int = 5
     login_lockout_minutes: int = 15
     smtp_host: str = ""
