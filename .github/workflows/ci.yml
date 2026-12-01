@@ -7,14 +7,36 @@ on:
 jobs:
   backend:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: resolveiq_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d resolveiq_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      DATABASE_URL: postgresql+psycopg://postgres:postgres@localhost:5432/resolveiq_test
+      SECRET_KEY: resolveiq-ci-only-secret-key-not-for-production
+      APP_ENV: test
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt
-      - run: cd backend && python -m pytest -q
-      - run: cd backend && python -m scripts.train_classifier --data data/incidents_sample.csv
+      - name: Verify PostgreSQL schema migrations
+        run: cd backend && alembic upgrade head
+      - name: Run API and RBAC tests
+        run: cd backend && python -m pytest -q
+      - name: Smoke-test classifier training
+        run: cd backend && python -m scripts.train_classifier --data data/incidents_sample.csv
   frontend:
     runs-on: ubuntu-latest
     steps:
