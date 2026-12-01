@@ -14,7 +14,7 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self):
         if self.app_env.lower() == "production":
-            if len(self.secret_key) < 32 or self.secret_key.startswith("development-only"):
+            if len(self.secret_key) < 32 or self.secret_key.startswith("development-only") or self.secret_key.lower().startswith("replace-with"):
                 raise ValueError("Production requires a strong SECRET_KEY of at least 32 characters.")
             if "localhost" in self.cors_origins or "*" in self.cors_origins:
                 raise ValueError("Production CORS_ORIGINS must list explicit trusted frontend origins.")
