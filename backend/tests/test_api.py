@@ -167,9 +167,7 @@ def test_workflow_requires_existing_incident():
 
 
 def test_refresh_token_rotation_rejects_reuse():
-    login = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    login = verified_login("admin@test.local", "TestAdminPassword123!")
     assert login.status_code == 200
     original = login.json()["refresh_token"]
     rotated = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": original})
@@ -183,9 +181,7 @@ def test_refresh_token_rotation_rejects_reuse():
     assert next_rotation.status_code == 200
 
 def test_logout_revokes_refresh_token():
-    login = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    login = verified_login("admin@test.local", "TestAdminPassword123!")
     refresh_token = login.json()["refresh_token"]
     logged_out = anonymous.post("/api/v1/auth/logout", json={"refresh_token": refresh_token})
     assert logged_out.status_code == 204
@@ -193,9 +189,7 @@ def test_logout_revokes_refresh_token():
     assert after_logout.status_code == 401
 
 def test_refresh_endpoint_rejects_access_token():
-    access = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    }).json()["access_token"]
+    access = verified_login("admin@test.local", "TestAdminPassword123!").json()["access_token"]
     response = anonymous.post("/api/v1/auth/refresh", json={"refresh_token": access})
     assert response.status_code == 401
 
@@ -206,9 +200,7 @@ def test_login_throttles_repeated_invalid_passwords():
             "username": "admin@test.local", "password": "WrongPassword123!"
         })
         assert response.status_code == 401
-    locked = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    locked = verified_login("admin@test.local", "TestAdminPassword123!")
     assert locked.status_code == 429
     assert int(locked.headers["Retry-After"]) > 0
 
@@ -216,16 +208,12 @@ def test_successful_login_clears_prior_failed_attempts():
     anonymous.post("/api/v1/auth/token", data={
         "username": "admin@test.local", "password": "WrongPassword123!"
     })
-    success = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    success = verified_login("admin@test.local", "TestAdminPassword123!")
     assert success.status_code == 200
 
 
 def test_password_change_requires_current_password_and_revokes_refresh_sessions():
-    login = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    login = verified_login("admin@test.local", "TestAdminPassword123!")
     access = login.json()["access_token"]
     refresh = login.json()["refresh_token"]
     headers = {"Authorization": f"Bearer {access}"}
@@ -237,9 +225,7 @@ def test_password_change_requires_current_password_and_revokes_refresh_sessions(
         "current_password": "TestAdminPassword123!", "new_password": "NewAdminPassword456!"
     })
     assert changed.status_code == 204
-    old_login = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    old_login = verified_login("admin@test.local", "TestAdminPassword123!")
     assert old_login.status_code == 401
     new_login = verified_login("admin@test.local", "NewAdminPassword456!")
     assert new_login.status_code == 200
@@ -295,9 +281,7 @@ def test_public_registration_requires_email_verification_and_defaults_to_viewer(
 
 
 def test_login_requires_second_factor_before_tokens_are_issued():
-    password_step = anonymous.post("/api/v1/auth/token", data={
-        "username": "admin@test.local", "password": "TestAdminPassword123!"
-    })
+    password_step = verified_login("admin@test.local", "TestAdminPassword123!")
     assert password_step.status_code == 200
     payload = password_step.json()
     assert payload["requires_2fa"] is True
