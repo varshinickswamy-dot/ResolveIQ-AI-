@@ -281,7 +281,9 @@ def test_public_registration_requires_email_verification_and_defaults_to_viewer(
 
 
 def test_login_requires_second_factor_before_tokens_are_issued():
-    password_step = verified_login("admin@test.local", "TestAdminPassword123!")
+    password_step = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
     assert password_step.status_code == 200
     payload = password_step.json()
     assert payload["requires_2fa"] is True
