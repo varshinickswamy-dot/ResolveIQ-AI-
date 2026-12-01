@@ -7,3 +7,7 @@ node_modules/
 dist/
 .pytest_cache/
 *.db
+
+# Generated ML model artifacts
+backend/artifacts/*.joblib
+backend/artifacts/*.pkl
