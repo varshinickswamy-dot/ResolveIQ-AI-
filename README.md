@@ -31,6 +31,39 @@ ResolveIQ AI is a final-year engineering project that combines incident manageme
 - **ML baseline:** scikit-learn TF-IDF and Logistic Regression.
 - **Operations:** Docker Compose, pytest and GitHub Actions.
 
+## Deploy the complete application on Vercel
+
+The repository supports a single-project Vercel deployment: the Vite frontend is built from `frontend/`, while the FastAPI application is exposed through a Python Function at `api/index.py`. API requests use the same deployment origin (`/api/v1/...`), so `VITE_API_URL` can remain unset. Vercel does not provide persistent PostgreSQL storage for this application; connect a managed PostgreSQL database such as Neon or Supabase and use its pooled connection string.
+
+### Vercel project settings
+
+- Import the repository root (do not set `frontend/` as the Root Directory).
+- Framework preset: Vite (or Other if Vercel does not detect the mixed project).
+- Build command: `npm run build --prefix frontend`.
+- Output directory: `frontend/dist`.
+- Install command: `npm install --prefix frontend`.
+- Keep the included `vercel.json` routing configuration.
+- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin, e.g. `https://your-project.vercel.app`), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+- Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
+- Set the Vercel Python runtime to Python 3.12 if prompted.
+
+### Database initialization and first administrator
+
+Run migrations once against the managed database from a trusted local environment with the same `DATABASE_URL`:
+
+```bash
+cd backend
+pip install -r requirements.txt
+alembic upgrade head
+python -m scripts.create_admin --email admin@example.com
+```
+
+Do not run migrations on every serverless request or store SQLite data in the Vercel function filesystem; function filesystems are not durable. Use the database provider's pooled connection string and keep credentials in Vercel Environment Variables, never in Git.
+
+### Deployment verification
+
+After deploying, verify `https://your-project.vercel.app/health`, `https://your-project.vercel.app/docs`, and `https://your-project.vercel.app/api/v1/auth/me` (the last should return 401 when no bearer token is supplied). Then sign in with the administrator you created and test creating an incident. Review Vercel Function logs if any API route returns 500.
+
 ## Mobile preview and cloud deployment
 
 You can monitor the repository and CI from an Android browser:
