@@ -196,7 +196,7 @@ Interactive OpenAPI documentation: http://localhost:8000/docs
 - `POST /api/v1/workflows/{id}/reject` (Admin)
 - `GET /api/v1/audit` (Admin)
 
-Except for health and token issuance, API routes require a valid bearer access token.
+Health, registration, login challenge, OTP verification and refresh endpoints are public by design. All operational workspace routes require a valid bearer access token.
 
 ## Train the baseline classifier
 
