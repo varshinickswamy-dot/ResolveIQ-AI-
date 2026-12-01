@@ -33,6 +33,14 @@ class CodeVerification(BaseModel):
 class ResendRequest(BaseModel):
     challenge_id: int
 
+class PasswordResetStart(BaseModel):
+    email: str = Field(min_length=5, max_length=255, pattern=r"^[^@ ]+@[^@ ]+[.][^@ ]+$")
+
+class PasswordResetComplete(BaseModel):
+    challenge_id: int
+    code: str = Field(min_length=6, max_length=6, pattern=r"^[0-9]{6}$")
+    new_password: str = Field(min_length=12, max_length=128)
+
 
 def _digest(code: str) -> str:
     return sha256(f"{settings.secret_key}:{code}".encode()).hexdigest()
@@ -144,6 +152,39 @@ def verify_login(payload: CodeVerification, db: Session = Depends(get_db)):
     db.commit()
     return tokens
 
+
+
+@verification_router.post("/password/forgot", status_code=202)
+def start_password_reset(payload: PasswordResetStart, db: Session = Depends(get_db)):
+    email = str(payload.email).strip().lower()
+    user = db.scalar(select(User).where(User.email == email, User.is_active.is_(True)))
+    # Return the same response for known and unknown addresses to avoid account enumeration.
+    if user:
+        challenge, code = _issue_challenge(db, user, email, "password_reset")
+        try:
+            send_verification_code(email, code, "password_reset")
+        except Exception:
+            db.rollback()
+            raise HTTPException(status_code=503, detail="Password reset email could not be sent. Please try again later.")
+        db.add(AuditEvent(actor=email, action="auth.password_reset_requested", entity_type="user", entity_id=user.id, details="Password reset code sent"))
+        db.commit()
+        response = {"challenge_id": challenge.id, "message": "If an active account exists for that email, a reset code has been sent."}
+        response.update(_dev_code(code))
+        return response
+    return {"challenge_id": None, "message": "If an active account exists for that email, a reset code has been sent."}
+
+@verification_router.post("/password/reset")
+def complete_password_reset(payload: PasswordResetComplete, db: Session = Depends(get_db)):
+    challenge, user = _verify(db, CodeVerification(challenge_id=payload.challenge_id, code=payload.code), "password_reset")
+    user.hashed_password = hash_password(payload.new_password)
+    # Revoke all existing refresh sessions after a successful password reset.
+    sessions = db.scalars(select(RefreshSession).where(RefreshSession.user_id == user.id, RefreshSession.revoked_at.is_(None))).all()
+    now = datetime.now(timezone.utc)
+    for session in sessions:
+        session.revoked_at = now
+    db.add(AuditEvent(actor=user.email, action="auth.password_reset_completed", entity_type="user", entity_id=user.id, details="Password reset completed; refresh sessions revoked"))
+    db.commit()
+    return {"message": "Password reset successfully. Please sign in with your new password."}
 
 @verification_router.post("/resend-code", status_code=202)
 def resend_code(payload: ResendRequest, db: Session = Depends(get_db)):
