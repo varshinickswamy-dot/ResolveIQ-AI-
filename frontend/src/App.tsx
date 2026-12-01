@@ -8,7 +8,30 @@ type WorkItem={id:number;incident_id:number;title:string;description:string;stat
 type WorkspaceUser={id:number;email:string;role:string;is_active:boolean;created_at:string};
 type LogResult={total_lines:number;error_count:number;warning_count:number;findings:{line_number:number;severity:string;categories:string[];message:string}[];note:string};
 const API=import.meta.env.VITE_API_URL||"http://localhost:8000";
-function apiFetch(url:string,init:RequestInit={}){const headers=new Headers(init.headers);const token=sessionStorage.getItem("resolveiq_access_token");if(token)headers.set("Authorization","Bearer "+token);return fetch(url,{...init,headers}).then(response=>{if(response.status===401&&sessionStorage.getItem("resolveiq_access_token")){sessionStorage.removeItem("resolveiq_access_token");window.location.reload()}return response})}
+let refreshInFlight:Promise<string|null>|null=null;
+async function renewAccessToken():Promise<string|null>{
+ const refreshToken=sessionStorage.getItem("resolveiq_refresh_token");
+ if(!refreshToken)return null;
+ if(!refreshInFlight){
+  refreshInFlight=fetch(API+"/api/v1/auth/refresh",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refreshToken})})
+   .then(async response=>{if(!response.ok)throw Error("Refresh session expired");const data=await response.json();sessionStorage.setItem("resolveiq_access_token",data.access_token);sessionStorage.setItem("resolveiq_refresh_token",data.refresh_token);return data.access_token as string})
+   .catch(()=>{sessionStorage.removeItem("resolveiq_access_token");sessionStorage.removeItem("resolveiq_refresh_token");return null})
+   .finally(()=>{refreshInFlight=null});
+ }
+ return refreshInFlight;
+}
+async function apiFetch(url:string,init:RequestInit={}):Promise<Response>{
+ const send=async(token:string|null)=>{const headers=new Headers(init.headers);if(token)headers.set("Authorization","Bearer "+token);return fetch(url,{...init,headers})};
+ let response=await send(sessionStorage.getItem("resolveiq_access_token"));
+ if(response.status===401&&sessionStorage.getItem("resolveiq_refresh_token")){
+  const renewed=await renewAccessToken();
+  if(renewed)response=await send(renewed);
+ }
+ if(response.status===401&&sessionStorage.getItem("resolveiq_access_token")){
+  sessionStorage.removeItem("resolveiq_access_token");sessionStorage.removeItem("resolveiq_refresh_token");window.location.reload();
+ }
+ return response;
+}
 const demo:Incident[]=[
 {id:101,title:"Payment API returning intermittent HTTP 503",description:"Checkout requests fail during traffic spikes.",category:"application",priority:"critical",status:"investigating",source:"monitoring",created_at:new Date().toISOString()},
 {id:102,title:"Database connection pool saturation",description:"Connections are not released quickly enough.",category:"database",priority:"high",status:"open",source:"log-ingestion",created_at:new Date(Date.now()-3600000).toISOString()},
@@ -21,8 +44,8 @@ export default function App(){
  const canEdit=currentUser?.role==="admin"||currentUser?.role==="analyst";
  const isAdmin=currentUser?.role==="admin";
  useEffect(()=>{if(!accessToken){setCurrentUser(null);setAuthChecking(false);return}setAuthChecking(true);apiFetch(API+"/api/v1/auth/me").then(r=>{if(!r.ok)throw Error("Session expired");return r.json()}).then(setCurrentUser).catch(()=>{sessionStorage.removeItem("resolveiq_access_token");setAccessToken("");setCurrentUser(null)}).finally(()=>setAuthChecking(false))},[accessToken]);
- async function signIn(e:FormEvent){e.preventDefault();setLoginBusy(true);setLoginError("");try{const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:loginEmail,password:loginPassword})});if(!r.ok)throw Error("Invalid email or password");const data=await r.json();sessionStorage.setItem("resolveiq_access_token",data.access_token);setAccessToken(data.access_token);setAuthChecking(true);setLoginPassword("")}catch(err){setLoginError(err instanceof Error?err.message:"Sign-in failed")}finally{setLoginBusy(false)}}
- function signOut(){sessionStorage.removeItem("resolveiq_access_token");setAccessToken("");setCurrentUser(null);setIncidents(demo);setWorkflows([]);setArticles([]);setConnected(false)}
+ async function signIn(e:FormEvent){e.preventDefault();setLoginBusy(true);setLoginError("");try{const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:loginEmail,password:loginPassword})});if(!r.ok)throw Error("Invalid email or password");const data=await r.json();sessionStorage.setItem("resolveiq_access_token",data.access_token);sessionStorage.setItem("resolveiq_refresh_token",data.refresh_token);setAccessToken(data.access_token);setAuthChecking(true);setLoginPassword("")}catch(err){setLoginError(err instanceof Error?err.message:"Sign-in failed")}finally{setLoginBusy(false)}}
+ function signOut(){const refreshToken=sessionStorage.getItem("resolveiq_refresh_token");if(refreshToken)void fetch(API+"/api/v1/auth/logout",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({refresh_token:refreshToken})});sessionStorage.removeItem("resolveiq_access_token");sessionStorage.removeItem("resolveiq_refresh_token");setAccessToken("");setCurrentUser(null);setIncidents(demo);setWorkflows([]);setArticles([]);setConnected(false)}
  const loadData=useCallback(async()=>{if(!sessionStorage.getItem("resolveiq_access_token")){setConnected(false);return}try{const [i,w,k]=await Promise.all([apiFetch(API+"/api/v1/incidents"),apiFetch(API+"/api/v1/workflows"),apiFetch(API+"/api/v1/knowledge")]);if(!i.ok||!w.ok||!k.ok)throw Error();setIncidents(await i.json());setWorkflows(await w.json());setArticles(await k.json());setConnected(true)}catch{setConnected(false)}},[]);
  useEffect(()=>{if(accessToken&&currentUser)void loadData()},[loadData,accessToken,currentUser]);
  useEffect(()=>{if(isAdmin){apiFetch(API+"/api/v1/auth/users").then(r=>{if(!r.ok)throw Error();return r.json()}).then(setUsers).catch(()=>notify("Could not load workspace users"))}},[isAdmin]);
