@@ -43,7 +43,8 @@ The repository supports a single-project Vercel deployment: the Vite frontend is
 - Output directory: `frontend/dist`.
 - Install command: `npm install --prefix frontend`.
 - Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin, e.g. `https://your-project.vercel.app`), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
+- Configure SMTP for email-based two-step verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Use credentials from a transactional email provider and verify the sender domain before enabling production sign-up.
 - Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
 - Set the Vercel Python runtime to Python 3.12 if prompted.
 
@@ -166,14 +167,17 @@ npm run dev
 | Manage users and roles | Yes | No | No |
 | View audit log | Yes | No | No |
 
-New accounts are created by an administrator. Public self-registration is disabled.
+Public registration is available with verified email. New self-registered accounts receive the least-privilege Viewer role; an administrator must explicitly elevate permissions. Login requires the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
 
 ## API reference
 
 Interactive OpenAPI documentation: http://localhost:8000/docs
 
 - `GET /health`
-- `POST /api/v1/auth/token`
+- `POST /api/v1/auth/register/start` and `POST /api/v1/auth/register/verify` (email-verified Viewer registration)
+- `POST /api/v1/auth/token` (password step; issues an email challenge)
+- `POST /api/v1/auth/login/verify` (second factor; returns tokens only after successful verification)
+- `POST /api/v1/auth/resend-code`
 - `GET /api/v1/auth/me`
 - `POST /api/v1/auth/change-password` (authenticated; revokes refresh sessions)
 - `GET|POST /api/v1/auth/users` (Admin)
@@ -216,6 +220,6 @@ GitHub Actions validates PostgreSQL migrations, backend API/RBAC tests, classifi
 
 ## Security and limitations
 
-This is a development MVP, not a production incident-response system. Use HTTPS and a strong secret in deployment. Before handling real organizational data, complete password reset with verified email delivery, move browser session handling to secure HttpOnly cookies where practical, strengthen audit retention controls, validate backups, add monitoring, perform independent security testing and review the deployment configuration. Login throttling and refresh-token rotation are implemented, but do not replace a full security review.
+This is a development MVP, not a production incident-response system. Use HTTPS and a strong secret in deployment. Before handling real organizational data, complete password reset, move browser session handling to secure HttpOnly cookies where practical, strengthen audit retention controls, validate backups, add monitoring, perform independent security testing and review the deployment configuration. Login throttling, refresh-token rotation and email OTP verification are implemented, but do not replace a full security review.
 
 Workflow approval currently records a decision only; it does not execute commands or modify external infrastructure. Root-cause output is evidence-ranked investigation guidance, not a verified diagnosis. The sample classifier data is synthetic.
