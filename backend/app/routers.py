@@ -124,24 +124,24 @@ def create_workflow(payload: WorkflowCreate, db: Session = Depends(get_db), user
     db.commit(); db.refresh(item)
     return item
 
-def decide_workflow(workflow_id: int, payload: WorkflowDecision, decision: str, db: Session):
+def decide_workflow(workflow_id: int, decision: str, actor: str, db: Session):
     item = db.get(Workflow, workflow_id)
     if not item: raise HTTPException(404, "Workflow not found")
     if item.status != "pending": raise HTTPException(409, "Only pending workflows can be decided")
     item.status = decision
-    item.approved_by = payload.reviewer
-    audit(db, f"workflow.{decision}", "workflow", item.id, payload.reviewer, "Decision recorded; no external action executed")
+    item.approved_by = actor
+    audit(db, f"workflow.{decision}", "workflow", item.id, actor, "Decision recorded; no external action executed")
     db.commit(); db.refresh(item)
     return {"id": item.id, "status": item.status, "reviewer": item.approved_by,
             "note": "Decision recorded only. No external action was executed."}
 
 @api.post("/workflows/{workflow_id}/approve")
-def approve_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
-    return decide_workflow(workflow_id, payload, "approved", db)
+def approve_workflow(workflow_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
+    return decide_workflow(workflow_id, "approved", user.email, db)
 
 @api.post("/workflows/{workflow_id}/reject")
-def reject_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
-    return decide_workflow(workflow_id, payload, "rejected", db)
+def reject_workflow(workflow_id: int, db: Session = Depends(get_db), user: User = Depends(require_roles("admin"))):
+    return decide_workflow(workflow_id, "rejected", user.email, db)
 
 @api.get("/audit")
 def list_audit_events(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
