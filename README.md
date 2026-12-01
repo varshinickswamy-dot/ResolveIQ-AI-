@@ -56,13 +56,13 @@ docker compose up --build
 - `GET /api/v1/dashboard/summary`
 - `GET|POST /api/v1/incidents`
 - `GET|PATCH /api/v1/incidents/{id}`
-- `POST /api/v1/intelligence/classify`\n- `GET /api/v1/incidents/{id}/related`\n- `POST /api/v1/logs/analyze`
+- `POST /api/v1/intelligence/classify`\n- `GET /api/v1/incidents/{id}/related`\n- `POST /api/v1/intelligence/root-cause`\n- `POST /api/v1/logs/analyze`
 - `GET|POST /api/v1/knowledge`
 - `GET /api/v1/knowledge/search?q=...`
 - `POST /api/v1/workflows`
 - `POST /api/v1/workflows/{id}/approve`
 
-## Train the baseline classifier\n\nA small synthetic labelled dataset is included only to demonstrate the training pipeline. It is not representative of a real enterprise incident distribution.\n\n```bash\ncd backend\npython -m scripts.train_classifier --data data/incidents_sample.csv\n```\n\nThe generated model is saved under `backend/artifacts/`. The API uses transparent keyword classification until a trained model file is present. Evaluate with a larger, reviewed, organization-specific dataset before using predictions for operational decisions.\n\n## Documentation
+## Root-cause investigation\n\nThe investigation endpoint combines rule-based log indicators with TF-IDF related-incident retrieval to rank candidate categories and show supporting line/incident references. Its scores are evidence counts, not probabilities; it produces hypotheses that require engineer validation.\n\n## Train the baseline classifier\n\nA small synthetic labelled dataset is included only to demonstrate the training pipeline. It is not representative of a real enterprise incident distribution.\n\n```bash\ncd backend\npython -m scripts.train_classifier --data data/incidents_sample.csv\n```\n\nThe generated model is saved under `backend/artifacts/`. The API uses transparent keyword classification until a trained model file is present. Evaluate with a larger, reviewed, organization-specific dataset before using predictions for operational decisions.\n\n## Documentation
 - [Project specification](docs/PROJECT_SPECIFICATION.md)
 - [Architecture](docs/ARCHITECTURE.md)
 - [API guide](docs/API.md)
