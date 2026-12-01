@@ -20,9 +20,9 @@
 - [ ] Browser-level tests and stronger integration test isolation.
 
 ## Stage 3 — AI intelligence
-- [ ] Labelled incident dataset and baseline evaluation.
+- [x] Small synthetic labelled dataset and TF-IDF classifier training pipeline (demonstration only).\n- [x] TF-IDF cosine-similarity retrieval for related incidents.\n- [ ] Evaluate category model on a larger, reviewed real-world labelled dataset.
 - [ ] Versioned incident classifier and SLA breach model.
-- [ ] Duplicate/related incident retrieval.
+- [x] Initial related-incident retrieval endpoint (similarity signal only).
 - [ ] Document chunking, embeddings and pgvector.
 - [ ] RAG with source citations and retrieval evaluation.
 - [ ] LLM provider adapter and structured outputs.
