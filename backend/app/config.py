@@ -1,3 +1,4 @@
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
@@ -9,6 +10,17 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-change-this-secret-key-before-deployment"
     access_token_expire_minutes: int = 60
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self):
+        if self.app_env.lower() == "production":
+            if len(self.secret_key) < 32 or self.secret_key.startswith("development-only"):
+                raise ValueError("Production requires a strong SECRET_KEY of at least 32 characters.")
+            if "localhost" in self.cors_origins or "*" in self.cors_origins:
+                raise ValueError("Production CORS_ORIGINS must list explicit trusted frontend origins.")
+        if self.access_token_expire_minutes < 5 or self.access_token_expire_minutes > 1440:
+            raise ValueError("ACCESS_TOKEN_EXPIRE_MINUTES must be between 5 and 1440.")
+        return self
 
     @property
     def allowed_origins(self) -> list[str]:
