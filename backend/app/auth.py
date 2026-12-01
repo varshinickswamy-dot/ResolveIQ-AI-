@@ -82,13 +82,13 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
         item.consumed_at = now
     code = f"{secrets.randbelow(1_000_000):06d}"
     challenge = EmailVerificationChallenge(
-        user_id=user.id, email=email, purpose="login",
+        user_id=user.id, email=user.email, purpose="login",
         code_hash=sha256(f"{settings.secret_key}:{code}".encode()).hexdigest(),
         expires_at=now + timedelta(minutes=10), attempts=0, created_at=now)
     db.add(challenge)
     db.flush()
     try:
-        send_verification_code(email, code, "login")
+        send_verification_code(user.email, code, "login")
     except Exception:
         db.rollback()
         raise HTTPException(status_code=503, detail="Verification email could not be sent. Contact your administrator.")
@@ -96,7 +96,7 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
                       entity_type="user", entity_id=user.id,
                       details="Password accepted; second factor required"))
     db.commit()
-    result = {"requires_2fa": True, "challenge_id": challenge.id,
+    result = {"requires_2fa": True, "challenge_id": challenge.id, "verification_email": user.email,
               "message": "A verification code has been sent to your email."}
     if settings.app_env.lower() in {"development", "test"}:
         result["development_code"] = code
