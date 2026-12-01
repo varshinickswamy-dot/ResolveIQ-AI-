@@ -9,7 +9,7 @@ type WorkspaceUser={id:number;email:string;role:string;is_active:boolean;created
 type SLAItem={incident_id:number;title:string;priority:string;status:string;sla_target_hours:number;elapsed_hours:number;remaining_hours:number;breached_by_hours:number;risk:string};
 type SLAOverview={summary:{active_incidents:number;breached:number;at_risk:number;on_track:number};targets_hours:Record<string,number>;items:SLAItem[];method:string;disclaimer:string};
 type LogResult={total_lines:number;error_count:number;warning_count:number;findings:{line_number:number;severity:string;categories:string[];message:string}[];note:string};
-const API=import.meta.env.VITE_API_URL||"http://localhost:8000";
+const API=(import.meta.env.VITE_API_URL||"").replace(/\/$/,"");
 let refreshInFlight:Promise<string|null>|null=null;
 async function renewAccessToken():Promise<string|null>{
  const refreshToken=sessionStorage.getItem("resolveiq_refresh_token");
