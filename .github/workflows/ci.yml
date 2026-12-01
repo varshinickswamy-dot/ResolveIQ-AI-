@@ -31,6 +31,11 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt
+      - name: Validate Vercel FastAPI entrypoint and routing config
+        run: |
+          python -m compileall -q api backend/app
+          python -c "import importlib.util; s=importlib.util.spec_from_file_location('resolveiq_vercel_entry', 'api/index.py'); m=importlib.util.module_from_spec(s); s.loader.exec_module(m); assert m.app is not None"
+          python -c "import json; c=json.load(open('vercel.json')); r=c['rewrites']; assert any(x['source']=='/api/(.*)' for x in r); assert r[-1]['destination']=='/index.html'"
       - name: Verify PostgreSQL schema migrations
         run: cd backend && alembic upgrade head
       - name: Run API and RBAC tests
