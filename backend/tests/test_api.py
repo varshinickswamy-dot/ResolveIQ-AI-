@@ -71,3 +71,27 @@ def test_workflow_rejection():
     rejected = client.post(f"/api/v1/workflows/{workflow.json()['id']}/reject", json={"reviewer": "Ops Reviewer"})
     assert rejected.status_code == 200
     assert rejected.json()["status"] == "rejected"
+
+def test_incident_classifier_keyword_fallback():
+    response = client.post("/api/v1/intelligence/classify", json={
+        "text": "PostgreSQL database connection pool exhausted"
+    })
+    assert response.status_code == 200
+    assert response.json()["category"] == "database"
+    assert response.json()["method"] in ["transparent_keyword_fallback", "trained_tfidf_model"]
+
+def test_related_incident_similarity():
+    first = client.post("/api/v1/incidents", json={
+        "title": "PostgreSQL database connection timeout",
+        "description": "Connection pool exhausted during checkout",
+        "category": "database", "priority": "high"
+    })
+    client.post("/api/v1/incidents", json={
+        "title": "PostgreSQL database connection refused",
+        "description": "Database pool unavailable for checkout",
+        "category": "database", "priority": "medium"
+    })
+    response = client.get(f"/api/v1/incidents/{first.json()['id']}/related")
+    assert response.status_code == 200
+    assert response.json()["method"] == "TF-IDF cosine similarity"
+    assert len(response.json()["results"]) >= 1
