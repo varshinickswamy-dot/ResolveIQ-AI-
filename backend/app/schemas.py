@@ -42,3 +42,6 @@ class WorkflowCreate(BaseModel):
 
 class WorkflowDecision(BaseModel):
     reviewer: str = Field(min_length=2, max_length=100)
+
+class IncidentClassifyRequest(BaseModel):
+    text: str = Field(min_length=5, max_length=10000)
