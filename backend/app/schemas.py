@@ -29,13 +29,16 @@ class IncidentOut(BaseModel):
 
 class LogAnalyzeRequest(BaseModel):
     lines: list[str] = Field(min_length=1, max_length=500)
+
 class KnowledgeCreate(BaseModel):
     title: str = Field(min_length=3, max_length=180)
     body: str = Field(min_length=10, max_length=20000)
     tags: str = Field(default="", max_length=300)
+
 class WorkflowCreate(BaseModel):
     incident_id: int
     title: str = Field(min_length=3, max_length=180)
     description: str = Field(default="", max_length=5000)
-class WorkflowApproval(BaseModel):
+
+class WorkflowDecision(BaseModel):
     reviewer: str = Field(min_length=2, max_length=100)
