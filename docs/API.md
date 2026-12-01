@@ -8,7 +8,8 @@ Health, registration, password login, OTP verification and refresh are public au
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| — | Public registration | Disabled | Only the administrator provisions accounts |
+| POST | /api/v1/auth/register/start | Public | Start email-verified Viewer registration; admin@gmail.com is reserved |
+| POST | /api/v1/auth/register/verify | Public | Verify registration OTP and activate the Viewer account |
 | POST | /api/v1/auth/token | Public | Verify password and issue a login OTP challenge |
 | POST | /api/v1/auth/login/verify | Public | Verify email OTP and issue JWT tokens |
 | POST | /api/v1/auth/resend-code | Public | Resend an active email verification code |
@@ -39,7 +40,7 @@ Create users as an administrator:
 }
 ```
 
-Allowed roles: `admin`, `analyst`, `viewer`. Passwords require at least 12 characters. Public self-registration always creates a Viewer account; privilege elevation remains administrator-controlled.
+Allowed roles: `admin`, `analyst`, `viewer`. Passwords require at least 12 characters. Public self-registration always creates a Viewer account after email OTP verification; admin@gmail.com is reserved and privilege elevation remains administrator-controlled. The first administrator is provisioned out of band with `python -m scripts.create_admin` using `ADMIN_EMAIL=admin@gmail.com`.
 
 ## Role permissions
 
