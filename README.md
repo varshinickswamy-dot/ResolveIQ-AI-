@@ -43,7 +43,7 @@ The repository supports a single-project Vercel deployment: the Vite frontend is
 - Output directory: `frontend/dist`.
 - Install command: `npm install --prefix frontend`.
 - Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL=admin@gmail.com.
+- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL=admin@gmail.com`.
 - Configure SMTP for email-based two-step login verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public registration is available for standard users; registrations are email-verified and receive the Viewer role. The reserved admin@gmail.com account is provisioned separately.
 - Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
 - Set the Vercel Python runtime to Python 3.12 if prompted.
@@ -196,7 +196,7 @@ Interactive OpenAPI documentation: http://localhost:8000/docs
 - `POST /api/v1/workflows/{id}/reject` (Admin)
 - `GET /api/v1/audit` (Admin)
 
-Health, password login challenge, OTP verification and refresh endpoints are public by design. Registration is disabled. All operational workspace routes require a valid bearer access token; user administration and audit records require the Admin role.
+Health, password login challenge, OTP verification and refresh endpoints are public by design. Email-verified Viewer registration is available. The reserved admin@gmail.com address cannot register publicly. All operational workspace routes require a valid bearer access token; user administration and audit records require the Admin role.
 
 ## Train the baseline classifier
 
