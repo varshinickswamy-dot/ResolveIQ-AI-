@@ -56,6 +56,7 @@ class UserOut(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     email: str
+    full_name: str | None = None
     role: str
     is_active: bool
     created_at: datetime
