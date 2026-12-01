@@ -10,6 +10,7 @@ type SLAItem={incident_id:number;title:string;priority:string;status:string;sla_
 type SLAOverview={summary:{active_incidents:number;breached:number;at_risk:number;on_track:number};targets_hours:Record<string,number>;items:SLAItem[];method:string;disclaimer:string};
 type LogResult={total_lines:number;error_count:number;warning_count:number;findings:{line_number:number;severity:string;categories:string[];message:string}[];note:string};
 const API=(import.meta.env.VITE_API_URL||"").replace(/\/$/,"");
+async function readApiResponse(response:Response):Promise<any>{const raw=await response.text();let data:any=null;try{data=raw?JSON.parse(raw):{}}catch{data={detail:raw.slice(0,300)||"The server returned an unreadable response."}}if(!response.ok){const detail=data?.detail||data?.message||`Request failed (${response.status})`;throw new Error(typeof detail==="string"?detail:JSON.stringify(detail))}return data;}
 let refreshInFlight:Promise<string|null>|null=null;
 async function renewAccessToken():Promise<string|null>{
  const refreshToken=sessionStorage.getItem("resolveiq_refresh_token");
@@ -101,7 +102,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
   e.preventDefault();setBusy(true);setError("");setMessage("");
   try{
    const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:email,password})});
-   const data=await r.json();if(!r.ok)throw Error(data.detail||"Unable to sign in");
+   const data=await readApiResponse(r);
    if(!data.requires_2fa)throw Error("The server did not request the required second verification step.");
    setChallengeId(data.challenge_id);setEmail(data.verification_email||email);setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
   }catch(err){setError(err instanceof Error?err.message:"Sign-in failed")}finally{setBusy(false)}
@@ -111,13 +112,13 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
   try{
    const path="login/verify";
    const r=await fetch(API+"/api/v1/auth/"+path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code})});
-   const data=await r.json();if(!r.ok)throw Error(data.detail||"Verification failed.");
+   const data=await readApiResponse(r);
    onAuthenticated(data);
   }catch(err){setError(err instanceof Error?err.message:"Verification failed")}finally{setBusy(false)}
  }
  async function resendCode(){
   if(!challengeId)return;setBusy(true);setError("");setMessage("");
-  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage((data.message||"A new code has been sent.")+(data.development_code?" Development code: "+data.development_code:""));}
+  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId})});const data=await readApiResponse(r);setChallengeId(data.challenge_id);setMessage((data.message||"A new code has been sent.")+(data.development_code?" Development code: "+data.development_code:""));}
   catch(err){setError(err instanceof Error?err.message:"Could not resend code")}finally{setBusy(false)}
  }
  return <div className="auth-screen auth-screen-pro" data-theme={theme}>
@@ -138,7 +139,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
       <button className="primary auth-submit" disabled={busy||code.length!==6}>{busy?"Verifying…":"Verify and continue"}</button>
       <button type="button" className="auth-link-button" disabled={busy} onClick={()=>void resendCode()}>Didn't receive a code? Resend</button>
       <button type="button" className="auth-back" onClick={()=>{setMode("login");setCode("");setError("");setMessage("")}}>← Back</button>
-    </form>:mode==="login"?<form className="auth-card-pro" onSubmit={submitLogin}>
+    </form>:<form className="auth-card-pro" onSubmit={submitLogin}>
       <div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in to continue to your operational intelligence workspace.</p>
       <label className="field-label">Administrator username or work email<input type="text" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin or you@company.com"/></label>
       <label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
