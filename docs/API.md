@@ -2,18 +2,22 @@
 
 Base URL: `http://localhost:8000`; API prefix: `/api/v1`.
 
-Except for `GET /health` and `POST /api/v1/auth/token`, endpoints require an `Authorization: Bearer <access_token>` header.
+Health, registration, password login, OTP verification and refresh are public authentication steps. Operational endpoints require an `Authorization: Bearer <access_token>` header.
 
 ## Authentication and user administration
 
 | Method | Endpoint | Access | Purpose |
 |---|---|---|---|
-| POST | /api/v1/auth/token | Public | Issue a JWT access token |
+| POST | /api/v1/auth/register/start | Public | Start email-verified Viewer registration |
+| POST | /api/v1/auth/register/verify | Public | Verify registration email and activate account |
+| POST | /api/v1/auth/token | Public | Verify password and issue a login OTP challenge |
+| POST | /api/v1/auth/login/verify | Public | Verify email OTP and issue JWT tokens |
+| POST | /api/v1/auth/resend-code | Public | Resend an active email verification code |
 | GET | /api/v1/auth/me | Authenticated | Current account |
 | GET | /api/v1/auth/users | Admin | List users |
 | POST | /api/v1/auth/users | Admin | Create an account and assign a role |
 
-Token requests use form fields `username` (email) and `password`. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`.
+Token requests use form fields `username` (email) and `password`. Access tokens expire after `ACCESS_TOKEN_EXPIRE_MINUTES`. Login requires a second email OTP factor; OTPs expire after 10 minutes, are single-use and allow at most five verification attempts. Configure SMTP environment variables for production email delivery.
 
 Example:
 
@@ -34,7 +38,7 @@ Create users as an administrator:
 }
 ```
 
-Allowed roles: `admin`, `analyst`, `viewer`. Passwords require at least 12 characters. Public registration is disabled.
+Allowed roles: `admin`, `analyst`, `viewer`. Passwords require at least 12 characters. Public self-registration always creates a Viewer account; privilege elevation remains administrator-controlled.
 
 ## Role permissions
 
