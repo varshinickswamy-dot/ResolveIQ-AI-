@@ -39,6 +39,7 @@ def test_admin_can_create_users_and_viewer_is_read_only():
     })
     assert created.status_code == 201
     assert any(user["email"] == "viewer@example.test" for user in client.get("/api/v1/auth/users").json())
+    assert any(event["action"] == "user.created" for event in client.get("/api/v1/audit").json())
     viewer_token = anonymous.post("/api/v1/auth/token", data={
         "username": "viewer@example.test", "password": "ViewerStrongPassword123!"
     }).json()["access_token"]
