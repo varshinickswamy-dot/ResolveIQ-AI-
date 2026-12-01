@@ -80,7 +80,7 @@ def test_workflow_approval_and_audit_trail():
     })
     assert workflow.status_code == 201
     workflow_id = workflow.json()["id"]
-    approved = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={"reviewer": "Test Reviewer"})
+    approved = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={})
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
     assert "No external action" in approved.json()["note"]
@@ -101,14 +101,14 @@ def test_analyst_can_propose_but_not_approve_workflow():
     incident = analyst.post("/api/v1/incidents", json={"title":"API issue for review","priority":"high"})
     workflow = analyst.post("/api/v1/workflows", json={"incident_id":incident.json()["id"],"title":"Review API service"})
     assert workflow.status_code == 201
-    assert analyst.post(f"/api/v1/workflows/{workflow.json()['id']}/approve", json={"reviewer":"Analyst"}).status_code == 403
+    assert analyst.post(f"/api/v1/workflows/{workflow.json()['id']}/approve", json={}).status_code == 403
 
 def test_workflow_rejection():
     incident = create_test_incident()
     workflow = client.post("/api/v1/workflows", json={
         "incident_id": incident.json()["id"], "title": "Scale worker pool"
     })
-    rejected = client.post(f"/api/v1/workflows/{workflow.json()['id']}/reject", json={"reviewer": "Ops Reviewer"})
+    rejected = client.post(f"/api/v1/workflows/{workflow.json()['id']}/reject", json={})
     assert rejected.status_code == 200
     assert rejected.json()["status"] == "rejected"
 
