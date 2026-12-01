@@ -1,0 +1,41 @@
+from datetime import datetime
+from pydantic import BaseModel, ConfigDict, Field
+
+class IncidentCreate(BaseModel):
+    title: str = Field(min_length=4, max_length=180)
+    description: str = Field(default="", max_length=10000)
+    category: str = Field(default="other", max_length=40)
+    priority: str = Field(default="medium", pattern="^(low|medium|high|critical)$")
+    source: str = Field(default="manual", max_length=60)
+
+class IncidentUpdate(BaseModel):
+    title: str | None = Field(default=None, min_length=4, max_length=180)
+    description: str | None = Field(default=None, max_length=10000)
+    category: str | None = Field(default=None, max_length=40)
+    priority: str | None = Field(default=None, pattern="^(low|medium|high|critical)$")
+    status: str | None = Field(default=None, pattern="^(open|investigating|resolved|closed)$")
+
+class IncidentOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    title: str
+    description: str
+    category: str
+    priority: str
+    status: str
+    source: str
+    created_at: datetime
+    updated_at: datetime
+
+class LogAnalyzeRequest(BaseModel):
+    lines: list[str] = Field(min_length=1, max_length=500)
+class KnowledgeCreate(BaseModel):
+    title: str = Field(min_length=3, max_length=180)
+    body: str = Field(min_length=10, max_length=20000)
+    tags: str = Field(default="", max_length=300)
+class WorkflowCreate(BaseModel):
+    incident_id: int
+    title: str = Field(min_length=3, max_length=180)
+    description: str = Field(default="", max_length=5000)
+class WorkflowApproval(BaseModel):
+    reviewer: str = Field(min_length=2, max_length=100)
