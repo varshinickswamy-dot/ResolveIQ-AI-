@@ -285,12 +285,12 @@ def test_login_requires_second_factor_before_tokens_are_issued():
     assert verified.json()["access_token"]
 
 
-def test_registration_rejects_unaccepted_terms():
+def test_registration_is_blocked_even_when_terms_are_unaccepted():
     response = anonymous.post("/api/v1/auth/register/start", json={
         "full_name": "New User", "email": "terms@example.test",
         "password": "StrongPassword123!", "accept_terms": False
     })
-    assert response.status_code == 422
+    assert response.status_code == 403
 
 
 def test_admin_username_alias_and_non_admin_user_controls(monkeypatch):
