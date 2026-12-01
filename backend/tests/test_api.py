@@ -1,9 +1,18 @@
 import os
-os.environ["DATABASE_URL"] = "sqlite:///./test_resolveiq.db"
+os.environ.setdefault("DATABASE_URL", "sqlite:///./test_resolveiq.db")
+
 from fastapi.testclient import TestClient
 from app.main import app
 
 client = TestClient(app)
+
+def create_test_incident(priority="high"):
+    return client.post("/api/v1/incidents", json={
+        "title": "Payment API returning HTTP 503",
+        "description": "Checkout intermittently fails",
+        "category": "application",
+        "priority": priority
+    })
 
 def test_health():
     response = client.get("/health")
@@ -11,16 +20,21 @@ def test_health():
     assert response.json()["status"] == "ok"
 
 def test_create_and_list_incident():
-    created = client.post("/api/v1/incidents", json={
-        "title": "Payment API returning HTTP 503",
-        "description": "Checkout intermittently fails",
-        "category": "application", "priority": "high"
-    })
+    created = create_test_incident()
     assert created.status_code == 201
     assert created.json()["title"] == "Payment API returning HTTP 503"
     listed = client.get("/api/v1/incidents")
     assert listed.status_code == 200
     assert any(item["id"] == created.json()["id"] for item in listed.json())
+
+def test_incident_filtering_and_validation():
+    created = create_test_incident("critical")
+    assert created.status_code == 201
+    filtered = client.get("/api/v1/incidents", params={"priority": "critical", "category": "application"})
+    assert filtered.status_code == 200
+    assert all(item["priority"] == "critical" for item in filtered.json())
+    invalid = client.get("/api/v1/incidents", params={"priority": "urgent"})
+    assert invalid.status_code == 422
 
 def test_log_analysis_flags_error():
     response = client.post("/api/v1/logs/analyze", json={
@@ -29,3 +43,31 @@ def test_log_analysis_flags_error():
     assert response.status_code == 200
     assert response.json()["error_count"] == 1
     assert response.json()["findings"][0]["categories"] == ["database"]
+
+def test_workflow_approval_and_audit_trail():
+    incident = create_test_incident()
+    workflow = client.post("/api/v1/workflows", json={
+        "incident_id": incident.json()["id"],
+        "title": "Restart affected service",
+        "description": "Proposed recovery action; no command is executed."
+    })
+    assert workflow.status_code == 201
+    workflow_id = workflow.json()["id"]
+    approved = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={"reviewer": "Test Reviewer"})
+    assert approved.status_code == 200
+    assert approved.json()["status"] == "approved"
+    assert "No external action" in approved.json()["note"]
+    duplicate = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={"reviewer": "Test Reviewer"})
+    assert duplicate.status_code == 409
+    audit = client.get("/api/v1/audit")
+    assert audit.status_code == 200
+    assert any(event["action"] == "workflow.approved" for event in audit.json())
+
+def test_workflow_rejection():
+    incident = create_test_incident()
+    workflow = client.post("/api/v1/workflows", json={
+        "incident_id": incident.json()["id"], "title": "Scale worker pool"
+    })
+    rejected = client.post(f"/api/v1/workflows/{workflow.json()['id']}/reject", json={"reviewer": "Ops Reviewer"})
+    assert rejected.status_code == 200
+    assert rejected.json()["status"] == "rejected"
