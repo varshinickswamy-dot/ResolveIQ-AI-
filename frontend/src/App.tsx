@@ -128,7 +128,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
  }
  async function resendCode(){
   if(!challengeId)return;setBusy(true);setError("");setMessage("");
-  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId,code:"000000"})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage((data.message||"A new code has been sent.")+(data.development_code?" Development code: "+data.development_code:""));}
+  try{const r=await fetch(API+"/api/v1/auth/resend-code",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({challenge_id:challengeId})});const data=await r.json();if(!r.ok)throw Error(data.detail||"Could not resend code.");setChallengeId(data.challenge_id);setMessage((data.message||"A new code has been sent.")+(data.development_code?" Development code: "+data.development_code:""));}
   catch(err){setError(err instanceof Error?err.message:"Could not resend code")}finally{setBusy(false)}
  }
  return <div className="auth-screen auth-screen-pro" data-theme={theme}>
