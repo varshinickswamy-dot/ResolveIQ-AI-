@@ -1,3 +1,4 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
@@ -5,28 +6,31 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
-from .models import User, AuditEvent
-from .schemas import UserCreate, UserOut
-from .security import create_access_token, decode_access_token, verify_password, hash_password
+from .models import User, AuditEvent, RefreshSession
+from .schemas import UserCreate, UserOut, RefreshRequest
+from .security import (create_access_token, create_refresh_token, decode_access_token,
+                       decode_refresh_token, hash_token_id, verify_password, hash_password)
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.api_v1_prefix}/auth/token")
 auth_router = APIRouter(prefix="/auth", tags=["authentication"])
 
-def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
-    credentials_error = HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
+def _credentials_error():
+    return HTTPException(status_code=status.HTTP_401_UNAUTHORIZED,
         detail="Invalid or expired authentication credentials",
         headers={"WWW-Authenticate": "Bearer"})
+
+def get_current_user(token: str = Depends(oauth2_scheme), db: Session = Depends(get_db)) -> User:
     try:
         payload = decode_access_token(token)
         subject = payload.get("sub")
         if not subject:
-            raise credentials_error
+            raise _credentials_error()
         user_id = int(subject)
     except (InvalidTokenError, ValueError, TypeError):
-        raise credentials_error
+        raise _credentials_error()
     user = db.get(User, user_id)
     if not user or not user.is_active:
-        raise credentials_error
+        raise _credentials_error()
     return user
 
 def require_roles(*roles: str):
@@ -36,6 +40,14 @@ def require_roles(*roles: str):
         return user
     return role_guard
 
+def _token_pair(user: User, db: Session) -> dict:
+    refresh_token, token_hash, expires_at = create_refresh_token(str(user.id))
+    db.add(RefreshSession(user_id=user.id, token_hash=token_hash, expires_at=expires_at))
+    db.flush()
+    return {"access_token": create_access_token(str(user.id)), "refresh_token": refresh_token,
+            "token_type": "bearer", "expires_in": settings.access_token_expire_minutes * 60,
+            "refresh_expires_in": settings.refresh_token_expire_days * 86400}
+
 @auth_router.post("/token")
 def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     email = form.username.strip().lower()
@@ -43,8 +55,58 @@ def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get
     if not user or not user.is_active or not verify_password(form.password, user.hashed_password):
         raise HTTPException(status_code=401, detail="Incorrect email or password",
                             headers={"WWW-Authenticate": "Bearer"})
-    return {"access_token": create_access_token(str(user.id)), "token_type": "bearer",
-            "expires_in": settings.access_token_expire_minutes * 60}
+    result = _token_pair(user, db)
+    db.add(AuditEvent(actor=user.email, action="auth.login", entity_type="user",
+                      entity_id=user.id, details="Password authentication succeeded"))
+    db.commit()
+    return result
+
+@auth_router.post("/refresh")
+def refresh_session(payload: RefreshRequest, db: Session = Depends(get_db)):
+    try:
+        claims = decode_refresh_token(payload.refresh_token)
+        user_id = int(claims["sub"])
+        token_hash = hash_token_id(claims["jti"])
+    except (InvalidTokenError, ValueError, TypeError, KeyError):
+        raise _credentials_error()
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.token_hash == token_hash).with_for_update())
+    now = datetime.now(timezone.utc)
+    if not session or session.revoked_at is not None:
+        raise _credentials_error()
+    expires_at = session.expires_at
+    if expires_at.tzinfo is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    user = db.get(User, user_id)
+    if session.user_id != user_id or expires_at <= now or not user or not user.is_active:
+        raise _credentials_error()
+    next_token, next_hash, next_expiry = create_refresh_token(str(user.id))
+    session.revoked_at = now
+    session.replaced_by_hash = next_hash
+    db.add(RefreshSession(user_id=user.id, token_hash=next_hash, expires_at=next_expiry))
+    db.add(AuditEvent(actor=user.email, action="auth.refresh", entity_type="user",
+                      entity_id=user.id, details="Refresh token rotated"))
+    db.commit()
+    return {"access_token": create_access_token(str(user.id)), "refresh_token": next_token,
+            "token_type": "bearer", "expires_in": settings.access_token_expire_minutes * 60,
+            "refresh_expires_in": settings.refresh_token_expire_days * 86400}
+
+@auth_router.post("/logout", status_code=204)
+def logout(payload: RefreshRequest, db: Session = Depends(get_db)):
+    try:
+        claims = decode_refresh_token(payload.refresh_token)
+        token_hash = hash_token_id(claims["jti"])
+    except (InvalidTokenError, KeyError):
+        return None
+    session = db.scalar(select(RefreshSession).where(
+        RefreshSession.token_hash == token_hash).with_for_update())
+    if session and session.revoked_at is None:
+        session.revoked_at = datetime.now(timezone.utc)
+        db.add(AuditEvent(actor="user:" + str(session.user_id), action="auth.logout",
+                          entity_type="user", entity_id=session.user_id,
+                          details="Refresh session revoked"))
+        db.commit()
+    return None
 
 @auth_router.get("/me", response_model=UserOut)
 def read_me(user: User = Depends(get_current_user)):
