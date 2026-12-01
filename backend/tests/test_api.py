@@ -216,3 +216,29 @@ def test_successful_login_clears_prior_failed_attempts():
         "username": "admin@test.local", "password": "TestAdminPassword123!"
     })
     assert success.status_code == 200
+
+
+def test_password_change_requires_current_password_and_revokes_refresh_sessions():
+    login = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    access = login.json()["access_token"]
+    refresh = login.json()["refresh_token"]
+    headers = {"Authorization": f"Bearer {access}"}
+    invalid = anonymous.post("/api/v1/auth/change-password", headers=headers, json={
+        "current_password": "WrongPassword123!", "new_password": "NewAdminPassword456!"
+    })
+    assert invalid.status_code == 400
+    changed = anonymous.post("/api/v1/auth/change-password", headers=headers, json={
+        "current_password": "TestAdminPassword123!", "new_password": "NewAdminPassword456!"
+    })
+    assert changed.status_code == 204
+    old_login = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "TestAdminPassword123!"
+    })
+    assert old_login.status_code == 401
+    new_login = anonymous.post("/api/v1/auth/token", data={
+        "username": "admin@test.local", "password": "NewAdminPassword456!"
+    })
+    assert new_login.status_code == 200
+    assert anonymous.post("/api/v1/auth/refresh", json={"refresh_token": refresh}).status_code == 401
