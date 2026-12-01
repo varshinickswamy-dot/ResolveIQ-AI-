@@ -155,11 +155,11 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
       <button type="button" className="auth-back" onClick={()=>{setMode(verifyPurpose==="login"?"login":"register");setCode("");setError("");setMessage("")}}>← Back</button>
     </form>:mode==="login"?<form className="auth-card-pro" onSubmit={submitLogin}>
       <div className="eyebrow"><i/> SECURE WORKSPACE ACCESS</div><h1>Welcome back.</h1><p>Sign in to continue to your operational intelligence workspace.</p>
-      <label className="field-label">Work email<input type="email" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="you@company.com"/></label>
+      <label className="field-label">Administrator username or work email<input type="text" autoComplete="username" required maxLength={255} value={email} onChange={e=>setEmail(e.target.value)} placeholder="admin or you@company.com"/></label>
       <label className="field-label">Password<div className="auth-password-wrap"><input type={showPassword?"text":"password"} autoComplete="current-password" required maxLength={128} value={password} onChange={e=>setPassword(e.target.value)} placeholder="Enter your password"/><button type="button" aria-label={showPassword?"Hide password":"Show password"} onClick={()=>setShowPassword(v=>!v)}>{showPassword?"Hide":"Show"}</button></div></label>
       {error&&<div className="auth-error">{error}</div>}
       <button className="primary auth-submit" disabled={busy||!email||!password}>{busy?"Checking credentials…":"Continue securely"} <ArrowRight size={16}/></button>
-      <div className="auth-switch">New to ResolveIQ? <button type="button" onClick={()=>{setMode("register");setError("");setMessage("")}}>Create an account</button></div>
+      <div className="auth-switch">Need access? Contact your workspace administrator.</div>
       <div className="auth-security-note"><ShieldCheck size={15}/> Your password is verified first. A one-time email code is required before access is granted.</div>
     </form>:<form className="auth-card-pro" onSubmit={submitRegistration}>
       <div className="eyebrow"><i/> CREATE YOUR WORKSPACE ID</div><h1>Get started.</h1><p>Create your account to access secure incident intelligence.</p>
