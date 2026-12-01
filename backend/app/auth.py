@@ -5,7 +5,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
-from .models import User
+from .models import User, AuditEvent
 from .schemas import UserCreate, UserOut
 from .security import create_access_token, decode_access_token, verify_password, hash_password
 
@@ -56,12 +56,15 @@ def list_users(db: Session = Depends(get_db), _: User = Depends(require_roles("a
 
 @auth_router.post("/users", response_model=UserOut, status_code=201)
 def create_user(payload: UserCreate, db: Session = Depends(get_db),
-                _: User = Depends(require_roles("admin"))):
+                admin: User = Depends(require_roles("admin"))):
     email = payload.email.strip().lower()
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail="A user with this email already exists")
     user = User(email=email, hashed_password=hash_password(payload.password), role=payload.role)
     db.add(user)
+    db.flush()
+    db.add(AuditEvent(actor=admin.email, action="user.created", entity_type="user",
+                      entity_id=user.id, details=f"Created account with role {user.role}"))
     db.commit()
     db.refresh(user)
     return user
