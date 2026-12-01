@@ -30,6 +30,34 @@ ResolveIQ AI is a final-year engineering project that combines incident manageme
 - **ML baseline:** scikit-learn TF-IDF and Logistic Regression.
 - **Operations:** Docker Compose, pytest and GitHub Actions.
 
+## Mobile preview and cloud deployment
+
+You can monitor the repository and CI from an Android browser:
+
+- GitHub repository: https://github.com/varshinickswamy-dot/ResolveIQ-AI-
+- GitHub Actions: https://github.com/varshinickswamy-dot/ResolveIQ-AI-/actions
+
+### Frontend preview on Vercel
+
+1. Import this GitHub repository into Vercel.
+2. Keep the repository root as the project root; the included `vercel.json` builds the `frontend` directory and publishes `frontend/dist`.
+3. Add the environment variable `VITE_API_URL` with the deployed backend base URL (for example, `https://your-api.onrender.com`, without `/docs`).
+4. Deploy and open the Vercel deployment URL on your phone.
+
+### Backend deployment on Render
+
+The included `render.yaml` describes the Docker-based API service. Before creating the service, provision a PostgreSQL database and supply its **internal** connection URL as `DATABASE_URL`. Set `CORS_ORIGINS` to the exact Vercel origin, such as `https://your-project.vercel.app`. Render generates a `SECRET_KEY` for the service. The Docker startup runs Alembic migrations before launching FastAPI.
+
+After the first deployment, create the administrator from the Render Shell:
+
+```bash
+python -m scripts.create_admin --email admin@example.com
+```
+
+Enter a unique password when prompted. Do not commit credentials or share the generated secret.
+
+**Deployment cost note:** Render PostgreSQL and service plans may incur charges. Review the selected plan and pricing before provisioning resources. The repository changes do not create cloud resources or incur charges by themselves.
+
 ## Local setup
 
 ### 1. Configure environment
