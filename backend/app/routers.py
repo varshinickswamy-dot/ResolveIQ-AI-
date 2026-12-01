@@ -8,6 +8,7 @@ from .schemas import IncidentCreate, IncidentOut, IncidentUpdate, LogAnalyzeRequ
 from .services import analyze_logs, retrieve_knowledge
 from .intelligence import classify_incident, find_related_incidents, build_root_cause_hypotheses
 from .schemas import IncidentClassifyRequest, RootCauseRequest
+from .sla import build_sla_overview
 
 api = APIRouter(dependencies=[Depends(get_current_user)])
 
@@ -65,6 +66,11 @@ def update_incident(incident_id: int, payload: IncidentUpdate, db: Session = Dep
     if changes: audit(db, "incident.updated", "incident", item.id, user.email, ", ".join(changes.keys()))
     db.commit(); db.refresh(item)
     return item
+
+@api.get("/sla/overview")
+def sla_overview(db: Session = Depends(get_db)):
+    incidents = list(db.scalars(select(Incident).order_by(Incident.created_at.asc())))
+    return build_sla_overview(incidents)
 
 @api.post("/intelligence/classify")
 def classify_incident_text(payload: IncidentClassifyRequest):
