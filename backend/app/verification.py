@@ -21,7 +21,7 @@ verification_router = APIRouter(prefix="/auth", tags=["authentication"])
 
 class RegistrationStart(BaseModel):
     full_name: str = Field(min_length=2, max_length=120)
-    email: str = Field(min_length=5, max_length=255, pattern=r"^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$")
+    email: str = Field(min_length=5, max_length=255, pattern=r"^[^@ ]+@[^@ ]+\\.[^@ ]+$")
     password: str = Field(min_length=12, max_length=128)
     accept_terms: bool
 
