@@ -9,3 +9,8 @@
 
 
 .field-label select{background:#0b1422;border:1px solid #2b3a51;border-radius:7px;color:#e8edf7;padding:11px;font:11px 'DM Sans';outline:none;width:100%}.hypotheses{margin-top:15px;border-top:1px solid #263349}.hypotheses .finding{grid-template-columns:130px 1fr 1fr 1fr}.hypotheses .finding small{grid-column:1/-1;color:#8795aa}@media(max-width:700px){.hypotheses .finding{grid-template-columns:1fr 1fr}.hypotheses .finding small{grid-column:1/-1}}
+
+
+/* Authentication and role-aware workspace */
+.auth-screen{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 20% 10%,rgba(99,84,190,.19),transparent 42%),#080f1b}.auth-card{width:min(100%,430px);padding:34px;border:1px solid #29374e;border-radius:16px;background:#101b2b;box-shadow:0 24px 90px rgba(0,0,0,.35)}.auth-brand{margin-bottom:34px}.auth-card h1{font:700 29px Manrope;color:#f0f4fb;margin:12px 0 8px}.auth-card>p{font-size:11px;color:#93a2b8;line-height:1.7;margin:0 0 24px}.auth-card .field-label{margin:17px 0}.auth-submit{width:100%;justify-content:center;margin-top:8px}.auth-hint{display:block;text-align:center;color:#7d8ca3;font-size:9px;line-height:1.6;margin-top:17px}.auth-error{background:#3b202a;border:1px solid #75404e;color:#ffb4bf;padding:10px;border-radius:7px;font-size:10px}.logout-btn{margin-left:auto;border:1px solid #33435b;border-radius:7px;background:#182539;color:#aebbd0;padding:6px 9px;cursor:pointer;font-size:12px}.logout-btn:hover{background:#273650}
+@media(max-width:520px){.auth-card{padding:25px 20px}.auth-card h1{font-size:25px}}
