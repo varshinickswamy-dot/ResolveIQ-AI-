@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     login_max_failed_attempts: int = 5
     login_lockout_minutes: int = 15
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
     @model_validator(mode="after")
