@@ -12,7 +12,8 @@ ResolveIQ AI is a final-year engineering project that combines incident manageme
 - Rule-based operational log analysis.
 - TF-IDF incident category classifier training pipeline.
 - Related-incident similarity search.
-- Evidence-ranked root-cause investigation hypotheses.\n- Priority-based SLA exposure monitor with breach and at-risk indicators (demonstration targets; not a trained ML prediction).
+- Evidence-ranked root-cause investigation hypotheses.
+- Priority-based SLA exposure monitor with breach and at-risk indicators (demonstration targets; not a trained ML prediction).
 - Knowledge article storage and keyword retrieval.
 - Workflow proposals with recorded human approval or rejection.
 - Audit-event records for incident and workflow changes.
@@ -140,9 +141,11 @@ Interactive OpenAPI documentation: http://localhost:8000/docs
 
 - `GET /health`
 - `POST /api/v1/auth/token`
-- `GET /api/v1/auth/me`\n- `POST /api/v1/auth/change-password` (authenticated; revokes refresh sessions)
+- `GET /api/v1/auth/me`
+- `POST /api/v1/auth/change-password` (authenticated; revokes refresh sessions)
 - `GET|POST /api/v1/auth/users` (Admin)
-- `GET /api/v1/dashboard/summary`\n- `GET /api/v1/sla/overview`
+- `GET /api/v1/dashboard/summary`
+- `GET /api/v1/sla/overview`
 - `GET|POST /api/v1/incidents`
 - `GET|PATCH /api/v1/incidents/{id}`
 - `POST /api/v1/intelligence/classify`
