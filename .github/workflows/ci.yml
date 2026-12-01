@@ -14,6 +14,7 @@ jobs:
           python-version: "3.12"
       - run: pip install -r backend/requirements.txt
       - run: cd backend && python -m pytest -q
+      - run: cd backend && python -m scripts.train_classifier --data data/incidents_sample.csv
   frontend:
     runs-on: ubuntu-latest
     steps:
