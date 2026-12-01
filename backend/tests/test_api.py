@@ -38,6 +38,7 @@ def test_admin_can_create_users_and_viewer_is_read_only():
         "email": "viewer@example.test", "password": "ViewerStrongPassword123!", "role": "viewer"
     })
     assert created.status_code == 201
+    assert any(user["email"] == "viewer@example.test" for user in client.get("/api/v1/auth/users").json())
     viewer_token = anonymous.post("/api/v1/auth/token", data={
         "username": "viewer@example.test", "password": "ViewerStrongPassword123!"
     }).json()["access_token"]
@@ -45,6 +46,7 @@ def test_admin_can_create_users_and_viewer_is_read_only():
     assert viewer.get("/api/v1/incidents").status_code == 200
     assert viewer.post("/api/v1/incidents", json={"title":"Viewer cannot create","priority":"low"}).status_code == 403
     assert viewer.get("/api/v1/audit").status_code == 403
+    assert viewer.get("/api/v1/auth/users").status_code == 403
 
 def test_create_and_list_incident():
     created = create_test_incident()
@@ -83,6 +85,7 @@ def test_workflow_approval_and_audit_trail():
     approved = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={})
     assert approved.status_code == 200
     assert approved.json()["status"] == "approved"
+    assert approved.json()["reviewer"] == "admin@test.local"
     assert "No external action" in approved.json()["note"]
     duplicate = client.post(f"/api/v1/workflows/{workflow_id}/approve", json={"reviewer": "Test Reviewer"})
     assert duplicate.status_code == 409
