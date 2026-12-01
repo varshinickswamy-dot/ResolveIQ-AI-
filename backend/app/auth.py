@@ -62,7 +62,8 @@ def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Ses
     if recent_failures >= settings.login_max_failed_attempts:
         raise HTTPException(status_code=429, detail="Too many sign-in attempts. Try again later.",
                             headers={"Retry-After": str(settings.login_lockout_minutes * 60)})
-    user = db.scalar(select(User).where(User.email == email))
+    lookup_email = settings.admin_email.strip().lower() if email == settings.admin_username.lower() else email
+    user = db.scalar(select(User).where(User.email == lookup_email))
     valid = bool(user and user.is_active and verify_password(form.password, user.hashed_password))
     now = datetime.now(timezone.utc)
     db.add(LoginAttempt(email=email, client_ip=client_ip, succeeded=valid, attempted_at=now))
@@ -160,6 +161,8 @@ def list_users(db: Session = Depends(get_db), _: User = Depends(require_roles("a
 def create_user(payload: UserCreate, db: Session = Depends(get_db),
                 admin: User = Depends(require_roles("admin"))):
     email = payload.email.strip().lower()
+    if payload.role == "admin":
+        raise HTTPException(status_code=403, detail="Additional administrator accounts must be provisioned out of band.")
     if db.scalar(select(User).where(User.email == email)):
         raise HTTPException(status_code=409, detail="A user with this email already exists")
     user = User(email=email, hashed_password=hash_password(payload.password), role=payload.role)
@@ -189,5 +192,49 @@ def change_password(payload: ChangePasswordRequest,
     db.add(AuditEvent(actor=user.email, action="auth.password_changed",
                       entity_type="user", entity_id=user.id,
                       details="Password changed; active refresh sessions revoked"))
+    db.commit()
+    return None
+
+
+@auth_router.patch("/users/{user_id}")
+def update_user(user_id: int, payload: dict, db: Session = Depends(get_db),
+                admin: User = Depends(require_roles("admin"))):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.id == admin.id and ("is_active" in payload and payload["is_active"] is False or payload.get("role") not in (None, "admin")):
+        raise HTTPException(status_code=400, detail="You cannot disable or demote your own administrator account.")
+    if "role" in payload:
+        if payload["role"] not in {"viewer", "analyst"}:
+            raise HTTPException(status_code=422, detail="Only Viewer and Analyst roles can be assigned from the dashboard.")
+        target.role = payload["role"]
+    if "is_active" in payload:
+        if not isinstance(payload["is_active"], bool):
+            raise HTTPException(status_code=422, detail="is_active must be true or false.")
+        if target.role == "admin" and payload["is_active"] is False:
+            raise HTTPException(status_code=400, detail="The administrator account cannot be disabled here.")
+        target.is_active = payload["is_active"]
+        if not target.is_active:
+            db.execute(update(RefreshSession).where(RefreshSession.user_id == target.id,
+                RefreshSession.revoked_at.is_(None)).values(revoked_at=datetime.now(timezone.utc)))
+    db.add(AuditEvent(actor=admin.email, action="user.updated", entity_type="user",
+        entity_id=target.id, details=f"Updated account controls: {', '.join(payload.keys())}"))
+    db.commit()
+    db.refresh(target)
+    return {"id": target.id, "email": target.email, "role": target.role,
+            "is_active": target.is_active, "created_at": target.created_at}
+
+
+@auth_router.delete("/users/{user_id}", status_code=204)
+def delete_user(user_id: int, db: Session = Depends(get_db),
+                admin: User = Depends(require_roles("admin"))):
+    target = db.get(User, user_id)
+    if not target:
+        raise HTTPException(status_code=404, detail="User not found")
+    if target.id == admin.id or target.role == "admin":
+        raise HTTPException(status_code=400, detail="The administrator account cannot be deleted.")
+    db.add(AuditEvent(actor=admin.email, action="user.deleted", entity_type="user",
+        entity_id=target.id, details=f"Deleted account {target.email}; audit history retained"))
+    db.delete(target)
     db.commit()
     return None
