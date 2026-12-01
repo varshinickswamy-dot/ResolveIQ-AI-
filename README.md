@@ -135,7 +135,7 @@ Interactive OpenAPI documentation: http://localhost:8000/docs
 
 - `GET /health`
 - `POST /api/v1/auth/token`
-- `GET /api/v1/auth/me`
+- `GET /api/v1/auth/me`\n- `POST /api/v1/auth/change-password` (authenticated; revokes refresh sessions)
 - `GET|POST /api/v1/auth/users` (Admin)
 - `GET /api/v1/dashboard/summary`
 - `GET|POST /api/v1/incidents`
