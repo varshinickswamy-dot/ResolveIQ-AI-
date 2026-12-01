@@ -2,13 +2,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import select, func
 from sqlalchemy.orm import Session
 from .database import get_db
-from .models import Incident, KnowledgeArticle, Workflow, AuditEvent
+from .auth import get_current_user, require_roles
+from .models import Incident, KnowledgeArticle, Workflow, AuditEvent, User
 from .schemas import IncidentCreate, IncidentOut, IncidentUpdate, LogAnalyzeRequest, KnowledgeCreate, WorkflowCreate, WorkflowDecision
 from .services import analyze_logs, retrieve_knowledge
 from .intelligence import classify_incident, find_related_incidents, build_root_cause_hypotheses
 from .schemas import IncidentClassifyRequest, RootCauseRequest
 
-api = APIRouter()
+api = APIRouter(dependencies=[Depends(get_current_user)])
 
 def audit(db: Session, action: str, entity_type: str, entity_id: int | None, actor: str, details: str = ""):
     db.add(AuditEvent(actor=actor, action=action, entity_type=entity_type, entity_id=entity_id, details=details[:2000]))
@@ -42,10 +43,10 @@ def list_incidents(
     return list(db.scalars(stmt))
 
 @api.post("/incidents", response_model=IncidentOut, status_code=201)
-def create_incident(payload: IncidentCreate, db: Session = Depends(get_db)):
+def create_incident(payload: IncidentCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
     item = Incident(**payload.model_dump())
     db.add(item); db.flush()
-    audit(db, "incident.created", "incident", item.id, "user", f"Created incident with priority {item.priority}")
+    audit(db, "incident.created", "incident", item.id, user.email, f"Created incident with priority {item.priority}")
     db.commit(); db.refresh(item)
     return item
 
@@ -56,12 +57,12 @@ def get_incident(incident_id: int, db: Session = Depends(get_db)):
     return item
 
 @api.patch("/incidents/{incident_id}", response_model=IncidentOut)
-def update_incident(incident_id: int, payload: IncidentUpdate, db: Session = Depends(get_db)):
+def update_incident(incident_id: int, payload: IncidentUpdate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
     item = db.get(Incident, incident_id)
     if not item: raise HTTPException(404, "Incident not found")
     changes = payload.model_dump(exclude_unset=True)
     for key, value in changes.items(): setattr(item, key, value)
-    if changes: audit(db, "incident.updated", "incident", item.id, "user", ", ".join(changes.keys()))
+    if changes: audit(db, "incident.updated", "incident", item.id, user.email, ", ".join(changes.keys()))
     db.commit(); db.refresh(item)
     return item
 
@@ -97,7 +98,7 @@ def list_knowledge(db: Session = Depends(get_db)):
     return list(db.scalars(select(KnowledgeArticle).order_by(KnowledgeArticle.id.desc())))
 
 @api.post("/knowledge", status_code=201)
-def create_knowledge(payload: KnowledgeCreate, db: Session = Depends(get_db)):
+def create_knowledge(payload: KnowledgeCreate, db: Session = Depends(get_db), _: User = Depends(require_roles("admin", "analyst"))):
     item = KnowledgeArticle(**payload.model_dump())
     db.add(item); db.commit(); db.refresh(item)
     return item
@@ -115,11 +116,11 @@ def list_workflows(status: str | None = Query(default=None, pattern="^(pending|a
     return list(db.scalars(stmt))
 
 @api.post("/workflows", status_code=201)
-def create_workflow(payload: WorkflowCreate, db: Session = Depends(get_db)):
+def create_workflow(payload: WorkflowCreate, db: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))):
     if not db.get(Incident, payload.incident_id): raise HTTPException(404, "Incident not found")
     item = Workflow(**payload.model_dump())
     db.add(item); db.flush()
-    audit(db, "workflow.proposed", "workflow", item.id, "user", f"Incident {item.incident_id}")
+    audit(db, "workflow.proposed", "workflow", item.id, user.email, f"Incident {item.incident_id}")
     db.commit(); db.refresh(item)
     return item
 
@@ -135,13 +136,13 @@ def decide_workflow(workflow_id: int, payload: WorkflowDecision, decision: str, 
             "note": "Decision recorded only. No external action was executed."}
 
 @api.post("/workflows/{workflow_id}/approve")
-def approve_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db)):
+def approve_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
     return decide_workflow(workflow_id, payload, "approved", db)
 
 @api.post("/workflows/{workflow_id}/reject")
-def reject_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db)):
+def reject_workflow(workflow_id: int, payload: WorkflowDecision, db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
     return decide_workflow(workflow_id, payload, "rejected", db)
 
 @api.get("/audit")
-def list_audit_events(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db)):
+def list_audit_events(limit: int = Query(default=100, ge=1, le=500), db: Session = Depends(get_db), _: User = Depends(require_roles("admin"))):
     return list(db.scalars(select(AuditEvent).order_by(AuditEvent.created_at.desc()).limit(limit)))
