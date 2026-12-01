@@ -10,6 +10,9 @@ class Settings(BaseSettings):
     secret_key: str = "development-only-change-this-secret-key-before-deployment"
     access_token_expire_minutes: int = 60
     refresh_token_expire_days: int = 7
+    login_max_failed_attempts: int = 5
+    login_attempt_window_minutes: int = 15
+    login_lockout_minutes: int = 15
     model_config = SettingsConfigDict(env_file=(".env", "../.env"), extra="ignore")
 
     @model_validator(mode="after")
@@ -19,6 +22,10 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires a strong SECRET_KEY of at least 32 characters.")
             if "localhost" in self.cors_origins or "*" in self.cors_origins:
                 raise ValueError("Production CORS_ORIGINS must list explicit trusted frontend origins.")
+        if self.login_max_failed_attempts < 3 or self.login_max_failed_attempts > 20:
+            raise ValueError("LOGIN_MAX_FAILED_ATTEMPTS must be between 3 and 20.")
+        if self.login_attempt_window_minutes < 1 or self.login_lockout_minutes < 1:
+            raise ValueError("Login throttle windows must be positive.")
         if self.refresh_token_expire_days < 1 or self.refresh_token_expire_days > 90:
             raise ValueError("REFRESH_TOKEN_EXPIRE_DAYS must be between 1 and 90.")
         if self.access_token_expire_minutes < 5 or self.access_token_expire_minutes > 1440:
