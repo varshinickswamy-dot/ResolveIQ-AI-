@@ -68,6 +68,7 @@ def _dev_code(code: str) -> dict:
 
 @verification_router.post("/register/start", status_code=202)
 def start_registration(payload: RegistrationStart, request: Request, db: Session = Depends(get_db)):
+    raise HTTPException(status_code=403, detail="Public registration is disabled. Contact the workspace administrator.")
     if not payload.accept_terms:
         raise HTTPException(status_code=422, detail="You must accept the terms to continue.")
     email = str(payload.email).strip().lower()
