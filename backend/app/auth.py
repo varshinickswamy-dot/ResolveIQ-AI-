@@ -1,12 +1,12 @@
-from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException, status
+from datetime import datetime, timedelta, timezone
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
-from .models import User, AuditEvent, RefreshSession
+from .models import User, AuditEvent, RefreshSession, LoginAttempt
 from .schemas import UserCreate, UserOut, RefreshRequest
 from .security import (create_access_token, create_refresh_token, decode_access_token,
                        decode_refresh_token, hash_token_id, verify_password, hash_password)
@@ -49,12 +49,26 @@ def _token_pair(user: User, db: Session) -> dict:
             "refresh_expires_in": settings.refresh_token_expire_days * 86400}
 
 @auth_router.post("/token")
-def login(form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
+def login(request: Request, form: OAuth2PasswordRequestForm = Depends(), db: Session = Depends(get_db)):
     email = form.username.strip().lower()
+    client_ip = request.client.host if request.client else "unknown"
+    window_start = datetime.now(timezone.utc) - timedelta(minutes=settings.login_attempt_window_minutes)
+    recent_failures = db.scalar(select(func.count(LoginAttempt.id)).where(
+        LoginAttempt.email == email, LoginAttempt.client_ip == client_ip,
+        LoginAttempt.succeeded.is_(False), LoginAttempt.attempted_at >= window_start)) or 0
+    if recent_failures >= settings.login_max_failed_attempts:
+        raise HTTPException(status_code=429, detail="Too many sign-in attempts. Try again later.",
+                            headers={"Retry-After": str(settings.login_lockout_minutes * 60)})
     user = db.scalar(select(User).where(User.email == email))
-    if not user or not user.is_active or not verify_password(form.password, user.hashed_password):
+    valid = bool(user and user.is_active and verify_password(form.password, user.hashed_password))
+    now = datetime.now(timezone.utc)
+    db.add(LoginAttempt(email=email, client_ip=client_ip, succeeded=valid, attempted_at=now))
+    if not valid:
+        db.commit()
         raise HTTPException(status_code=401, detail="Incorrect email or password",
                             headers={"WWW-Authenticate": "Bearer"})
+    db.execute(delete(LoginAttempt).where(LoginAttempt.email == email,
+        LoginAttempt.client_ip == client_ip, LoginAttempt.succeeded.is_(False)))
     result = _token_pair(user, db)
     db.add(AuditEvent(actor=user.email, action="auth.login", entity_type="user",
                       entity_id=user.id, details="Password authentication succeeded"))
