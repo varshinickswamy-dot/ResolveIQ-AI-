@@ -2,12 +2,12 @@ from datetime import datetime, timedelta, timezone
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from fastapi.security import OAuth2PasswordBearer, OAuth2PasswordRequestForm
 from jwt import InvalidTokenError
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 from .config import settings
 from .database import get_db
 from .models import User, AuditEvent, RefreshSession, LoginAttempt
-from .schemas import UserCreate, UserOut, RefreshRequest
+from .schemas import UserCreate, UserOut, RefreshRequest, ChangePasswordRequest
 from .security import (create_access_token, create_refresh_token, decode_access_token,
                        decode_refresh_token, hash_token_id, verify_password, hash_password)
 
@@ -144,3 +144,24 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db),
     db.commit()
     db.refresh(user)
     return user
+
+
+@auth_router.post("/change-password", status_code=204)
+def change_password(payload: ChangePasswordRequest,
+                    db: Session = Depends(get_db),
+                    user: User = Depends(get_current_user)):
+    if not verify_password(payload.current_password, user.hashed_password):
+        raise HTTPException(status_code=400, detail="Current password is incorrect")
+    if payload.current_password == payload.new_password:
+        raise HTTPException(status_code=400, detail="New password must be different from the current password")
+    now = datetime.now(timezone.utc)
+    user.hashed_password = hash_password(payload.new_password)
+    db.execute(update(RefreshSession).where(
+        RefreshSession.user_id == user.id,
+        RefreshSession.revoked_at.is_(None)
+    ).values(revoked_at=now))
+    db.add(AuditEvent(actor=user.email, action="auth.password_changed",
+                      entity_type="user", entity_id=user.id,
+                      details="Password changed; active refresh sessions revoked"))
+    db.commit()
+    return None
