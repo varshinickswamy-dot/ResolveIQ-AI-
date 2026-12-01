@@ -13,7 +13,7 @@ def send_verification_code(recipient: str, code: str, purpose: str) -> None:
     message["Subject"] = "Your ResolveIQ AI verification code"
     message["From"] = settings.smtp_from_email
     message["To"] = recipient
-    action = "complete your registration" if purpose == "registration" else "finish signing in"
+    action = ("complete your registration" if purpose == "registration" else "reset your password" if purpose == "password_reset" else "finish signing in")
     message.set_content(
         f"Use this code to {action}: {code}\n\n"
         "This code expires in 10 minutes. If you did not request it, ignore this email."
