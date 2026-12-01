@@ -16,7 +16,7 @@ ResolveIQ AI is a final-year engineering project that combines incident manageme
 - Knowledge article storage and keyword retrieval.
 - Workflow proposals with recorded human approval or rejection.
 - Audit-event records for incident and workflow changes.
-- JWT authentication and Admin / Analyst / Viewer role-based access.
+- JWT authentication, rotating refresh sessions, login throttling and Admin / Analyst / Viewer role-based access.
 - PostgreSQL database support and Alembic schema migrations.
 - Responsive React dashboard with a secure sign-in screen.
 
@@ -175,6 +175,6 @@ GitHub Actions validates PostgreSQL migrations, backend API/RBAC tests, classifi
 
 ## Security and limitations
 
-This is a development MVP, not a production incident-response system. Use HTTPS and a strong secret in deployment. Before handling real organizational data, add refresh-token rotation, rate limiting, account lockout, password reset, stronger audit retention controls, backups, monitoring, security testing and a reviewed deployment configuration.
+This is a development MVP, not a production incident-response system. Use HTTPS and a strong secret in deployment. Before handling real organizational data, complete password reset with verified email delivery, move browser session handling to secure HttpOnly cookies where practical, strengthen audit retention controls, validate backups, add monitoring, perform independent security testing and review the deployment configuration. Login throttling and refresh-token rotation are implemented, but do not replace a full security review.
 
 Workflow approval currently records a decision only; it does not execute commands or modify external infrastructure. Root-cause output is evidence-ranked investigation guidance, not a verified diagnosis. The sample classifier data is synthetic.
