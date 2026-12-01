@@ -58,6 +58,11 @@ Enter a unique password when prompted. Do not commit credentials or share the ge
 
 **Deployment cost note:** Render PostgreSQL and service plans may incur charges. Review the selected plan and pricing before provisioning resources. The repository changes do not create cloud resources or incur charges by themselves.
 
+
+## ResolveIQ visual identity
+
+The frontend uses a project-specific Orchid / Aubergine design system: a deep plum command workspace for dark appearance and a porcelain-lavender surface system for light appearance. The appearance switch is available on the sign-in screen and in the authenticated workspace; the selected mode is retained in the browser. Responsive navigation becomes a horizontally scrollable touch rail on phones, while dense operational tables remain horizontally scrollable instead of crushing their columns.
+
 ## Local setup
 
 ### 1. Configure environment
