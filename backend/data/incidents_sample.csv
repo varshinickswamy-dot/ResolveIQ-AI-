@@ -1,0 +1,33 @@
+text,category
+"PostgreSQL connection pool exhausted and database requests time out",database
+"SQL query deadlock blocks order transaction processing",database
+"MySQL database connection refused after server restart",database
+"Database migration failed because a column is missing",database
+"Slow database queries cause checkout requests to queue",database
+"Application cannot establish connection to PostgreSQL",database
+"Database replication lag causes stale records",database
+"SQL transaction rollback raises a database exception",database
+"DNS lookup failure prevents service discovery",network
+"Network connection reset between gateway and payment service",network
+"High packet loss causes intermittent API latency",network
+"Load balancer returns gateway timeout during traffic spikes",network
+"Socket connection refused by upstream host",network
+"Network route unavailable between application nodes",network
+"TLS handshake timeout connecting to external endpoint",network
+"Service endpoint unreachable due to DNS misconfiguration",network
+"Users cannot login because authentication token expired",authentication
+"JWT token validation rejects valid user sessions",authentication
+"API returns unauthorized response for authenticated requests",authentication
+"Password reset flow fails permission verification",authentication
+"OAuth callback reports invalid authentication state",authentication
+"Access denied because role permissions are missing",authentication
+"Session refresh endpoint returns forbidden response",authentication
+"Single sign on login fails after certificate rotation",authentication
+"Payment API throws an exception and returns HTTP 500",application
+"Application crashes when processing an empty request",application
+"Background worker exits unexpectedly during job execution",application
+"HTTP 503 returned by checkout microservice",application
+"Frontend API handler raises an unhandled exception",application
+"Order service deployment introduces a startup failure",application
+"Report generation process fails with a runtime error",application
+"Application health endpoint reports service unavailable",application
