@@ -43,8 +43,8 @@ The repository supports a single-project Vercel deployment: the Vite frontend is
 - Output directory: `frontend/dist`.
 - Install command: `npm install --prefix frontend`.
 - Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`.
-- Configure SMTP for email-based two-step verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Use credentials from a transactional email provider and verify the sender domain before enabling production sign-up.
+- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL` matching the administrator account's email.
+- Configure SMTP for email-based two-step login verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public self-registration is disabled; only the administrator provisions user accounts.
 - Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
 - Set the Vercel Python runtime to Python 3.12 if prompted.
 
@@ -56,7 +56,7 @@ Run migrations once against the managed database from a trusted local environmen
 cd backend
 pip install -r requirements.txt
 alembic upgrade head
-python -m scripts.create_admin --email admin@example.com
+python -m scripts.create_admin --email admin@resolveiq.local
 ```
 
 Do not run migrations on every serverless request or store SQLite data in the Vercel function filesystem; function filesystems are not durable. Use the database provider's pooled connection string and keep credentials in Vercel Environment Variables, never in Git.
@@ -167,20 +167,20 @@ npm run dev
 | Manage users and roles | Yes | No | No |
 | View audit log | Yes | No | No |
 
-Public registration is available with verified email. New self-registered accounts receive the least-privilege Viewer role; an administrator must explicitly elevate permissions. Login requires the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
+Public self-registration is disabled. The single administrator signs in with username `admin` and the secure password chosen during bootstrap; `ADMIN_EMAIL` must match that account. The administrator alone can provision, change roles, disable, and delete non-admin accounts and inspect the global audit log. All sign-ins require the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
 
 ## API reference
 
 Interactive OpenAPI documentation: http://localhost:8000/docs
 
 - `GET /health`
-- `POST /api/v1/auth/register/start` and `POST /api/v1/auth/register/verify` (email-verified Viewer registration)
+- Public self-registration is disabled; accounts are created by an administrator.
 - `POST /api/v1/auth/token` (password step; issues an email challenge)
 - `POST /api/v1/auth/login/verify` (second factor; returns tokens only after successful verification)
 - `POST /api/v1/auth/resend-code`
 - `GET /api/v1/auth/me`
 - `POST /api/v1/auth/change-password` (authenticated; revokes refresh sessions)
-- `GET|POST /api/v1/auth/users` (Admin)
+- `GET|POST /api/v1/auth/users`, `PATCH /api/v1/auth/users/{id}`, and `DELETE /api/v1/auth/users/{id}` (Admin only)
 - `GET /api/v1/dashboard/summary`
 - `GET /api/v1/sla/overview`
 - `GET|POST /api/v1/incidents`
@@ -196,7 +196,7 @@ Interactive OpenAPI documentation: http://localhost:8000/docs
 - `POST /api/v1/workflows/{id}/reject` (Admin)
 - `GET /api/v1/audit` (Admin)
 
-Health, registration, login challenge, OTP verification and refresh endpoints are public by design. All operational workspace routes require a valid bearer access token.
+Health, password login challenge, OTP verification and refresh endpoints are public by design. Registration is disabled. All operational workspace routes require a valid bearer access token; user administration and audit records require the Admin role.
 
 ## Train the baseline classifier
 
