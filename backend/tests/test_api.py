@@ -258,12 +258,17 @@ def test_sla_overview_endpoint_returns_targets_and_incident_items():
     assert "not an ML prediction" in payload["method"]
 
 
-def test_public_registration_is_disabled_and_admin_must_provision_accounts():
+def test_public_registration_creates_viewer_and_admin_email_is_reserved():
     response = anonymous.post("/api/v1/auth/register/start", json={
         "full_name": "New Analyst", "email": "new-user@example.test",
         "password": "StrongPassword123!", "accept_terms": True,
     })
-    assert response.status_code == 403
+    assert response.status_code == 202
+    reserved = anonymous.post("/api/v1/auth/register/start", json={
+        "full_name": "Impersonator", "email": "admin@gmail.com",
+        "password": "StrongPassword123!", "accept_terms": True,
+    })
+    assert reserved.status_code == 403
 
 
 def test_login_requires_second_factor_before_tokens_are_issued():
@@ -285,12 +290,12 @@ def test_login_requires_second_factor_before_tokens_are_issued():
     assert verified.json()["access_token"]
 
 
-def test_registration_is_blocked_even_when_terms_are_unaccepted():
+def test_registration_requires_terms_acceptance():
     response = anonymous.post("/api/v1/auth/register/start", json={
         "full_name": "New User", "email": "terms@example.test",
         "password": "StrongPassword123!", "accept_terms": False
     })
-    assert response.status_code == 403
+    assert response.status_code == 422
 
 
 def test_admin_username_alias_and_non_admin_user_controls(monkeypatch):
