@@ -9,7 +9,7 @@ if database_url.startswith("postgres://"):
     database_url = "postgresql+psycopg://" + database_url[len("postgres://"):]
 elif database_url.startswith("postgresql://"):
     database_url = "postgresql+psycopg://" + database_url[len("postgresql://"):]
-engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True)
+engine = create_engine(database_url, connect_args=connect_args, pool_pre_ping=True, pool_recycle=300, pool_size=1, max_overflow=0)
 
 if settings.database_url.startswith("sqlite"):
     @event.listens_for(engine, "connect")
