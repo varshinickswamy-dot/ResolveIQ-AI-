@@ -108,7 +108,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
    const r=await fetch(API+"/api/v1/auth/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({username:email,password})});
    const data=await r.json();if(!r.ok)throw Error(data.detail||"Unable to sign in");
    if(!data.requires_2fa)throw Error("The server did not request the required second verification step.");
-   setChallengeId(data.challenge_id);setVerifyPurpose("login");setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
+   setChallengeId(data.challenge_id);setEmail(data.verification_email||email);setVerifyPurpose("login");setMode("verify");setMessage((data.message||"Check your email for a verification code.")+(data.development_code?" Development code: "+data.development_code:""));setPassword("");
   }catch(err){setError(err instanceof Error?err.message:"Sign-in failed")}finally{setBusy(false)}
  }
  async function submitRegistration(e:FormEvent){
