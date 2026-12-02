@@ -43,23 +43,15 @@ The repository supports a single-project Vercel deployment: the Vite frontend is
 - Output directory: `frontend/dist`.
 - Install command: `npm install --prefix frontend`.
 - Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production and Preview as appropriate: `APP_ENV=production`, `DATABASE_URL` (managed PostgreSQL pooled URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (the exact deployed Vercel origin), and `ACCESS_TOKEN_EXPIRE_MINUTES=60`, `ADMIN_USERNAME=admin`, and `ADMIN_EMAIL=admin@gmail.com`.
-- Configure SMTP for email-based two-step login verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public registration is available for standard users; registrations are email-verified and receive the Viewer role. The reserved admin@gmail.com account is provisioned separately.
+- Add environment variables for Production: `APP_ENV=production`, `DATABASE_URL` (Neon pooled PostgreSQL URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (exact deployed Vercel origin), `ADMIN_USERNAME=admin`, `ADMIN_EMAIL=admin@gmail.com`, and a one-time `ADMIN_INITIAL_PASSWORD` (unique password of at least 16 characters).
+- On the first production startup, the API automatically applies pending Alembic migrations under a PostgreSQL advisory lock and creates `admin@gmail.com` if it does not already exist. After the first successful deployment and admin creation, remove `ADMIN_INITIAL_PASSWORD` from Vercel environment variables; the stored administrator account remains.
+- Configure SMTP for email-based two-step login and registration verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public registrations are email-verified and receive Viewer access. Admin access is never available through public registration.
 - Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
 - Set the Vercel Python runtime to Python 3.12 if prompted.
 
 ### Database initialization and first administrator
 
-Run migrations once against the managed database from a trusted local environment with the same `DATABASE_URL`:
-
-```bash
-cd backend
-pip install -r requirements.txt
-alembic upgrade head
-python -m scripts.create_admin
-```
-
-Do not run migrations on every serverless request or store SQLite data in the Vercel function filesystem; function filesystems are not durable. Use the database provider's pooled connection string and keep credentials in Vercel Environment Variables, never in Git.
+Production migrations are applied automatically by the FastAPI startup hook when the Vercel Python function starts. The hook uses a transaction-scoped PostgreSQL advisory lock so concurrent cold starts do not race the migration. Do not create tables manually in Neon SQL Editor. Keep all credentials in Vercel Environment Variables, never in Git. The initial administrator password is only used once to create the account; remove that variable after successful initialization.
 
 ### Deployment verification
 
@@ -167,7 +159,7 @@ npm run dev
 | Manage users and roles | Yes | No | No |
 | View audit log | Yes | No | No |
 
-Public registration is available to standard users with email OTP verification and the Viewer role. The reserved administrator account is `admin@gmail.com`; it cannot register through the public form and is provisioned once with `python -m scripts.create_admin`. Admin can sign in using username `admin` or `admin@gmail.com`, then complete email OTP verification. The administrator alone can provision, change roles, disable, and delete non-admin accounts and inspect the global audit log. All sign-ins require the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
+Public registration is available to standard users with email OTP verification and the Viewer role. The reserved administrator account is `admin@gmail.com`; it cannot register through the public form and is provisioned on first production startup when `ADMIN_INITIAL_PASSWORD` is configured. Admin can sign in using username `admin` or `admin@gmail.com`, then complete email OTP verification. The administrator alone can provision, change roles, disable, and delete non-admin accounts and inspect the global audit log. All sign-ins require the password followed by a short-lived, single-use email verification code. SMTP configuration is required in production.
 
 ## API reference
 
