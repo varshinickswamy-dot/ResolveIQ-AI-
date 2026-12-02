@@ -12,6 +12,7 @@ class Settings(BaseSettings):
     refresh_token_expire_days: int = 7
     admin_email: str = "admin@gmail.com"
     admin_username: str = "admin"
+    admin_initial_password: str = ""
     login_max_failed_attempts: int = 5
     login_lockout_minutes: int = 15
     smtp_host: str = ""
@@ -29,6 +30,8 @@ class Settings(BaseSettings):
                 raise ValueError("Production requires a strong SECRET_KEY of at least 32 characters.")
             if "localhost" in self.cors_origins or "*" in self.cors_origins:
                 raise ValueError("Production CORS_ORIGINS must list explicit trusted frontend origins.")
+            if self.admin_initial_password and len(self.admin_initial_password) < 16:
+                raise ValueError("ADMIN_INITIAL_PASSWORD must contain at least 16 characters.")
         if self.login_max_failed_attempts < 3 or self.login_max_failed_attempts > 20:
             raise ValueError("LOGIN_MAX_FAILED_ATTEMPTS must be between 3 and 20.")
         if self.login_lockout_minutes < 1:
