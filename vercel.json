@@ -6,7 +6,7 @@
   "framework": "vite",
   "functions": {
     "api/**/*.py": {
-      "excludeFiles": "{backend/tests/**,backend/data/**,backend/scripts/**,backend/alembic/**,**/__pycache__/**,**/*.pyc}"
+      "excludeFiles": "{backend/tests/**,backend/data/**,backend/scripts/**,**/__pycache__/**,**/*.pyc}"
     }
   },
   "rewrites": [
