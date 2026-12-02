@@ -146,7 +146,7 @@ function AuthPortal({theme,setTheme,onAuthenticated}:{theme:"dark"|"light";setTh
  }
  return <div className="auth-screen auth-screen-pro" data-theme={theme}>
   <div className="auth-layout">
-   <section className="auth-visual">
+   <section className={"auth-visual "+(mode==="register"?"auth-visual-register":mode==="forgot"?"auth-visual-forgot":"auth-visual-login")}>
     <div className="auth-visual-brand"><div className="mark"><Sparkles/></div><div><b>ResolveIQ <span>AI</span></b><small>OPERATIONS INTELLIGENCE</small></div></div>
     <div className="auth-visual-content"><div className="auth-orbit"><div className="auth-orbit-core"><ShieldCheck size={42}/></div><span className="orbit-dot dot-one"/><span className="orbit-dot dot-two"/><span className="orbit-dot dot-three"/></div>
      <div className="eyebrow"><i/> INTELLIGENCE IN EVERY INCIDENT</div><h2>Clarity for complex operations.</h2><p>Bring incident signals, investigation context and response workflows into one secure command space.</p>
