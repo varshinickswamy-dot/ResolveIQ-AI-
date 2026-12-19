@@ -31,60 +31,45 @@ ResolveIQ AI is a final-year engineering project that combines incident manageme
 - **ML baseline:** scikit-learn TF-IDF and Logistic Regression.
 - **Operations:** Docker Compose, pytest and GitHub Actions.
 
-## Deploy the complete application on Vercel
+## Recommended cloud deployment: Vercel frontend + Render API
 
-The repository supports a single-project Vercel deployment: the Vite frontend is built from `frontend/`, while the FastAPI application is exposed through a Python Function at `api/index.py`. API requests use the same deployment origin (`/api/v1/...`), so `VITE_API_URL` can remain unset. Vercel does not provide persistent PostgreSQL storage for this application; connect a managed PostgreSQL database such as Neon or Supabase and use its pooled connection string.
+ResolveIQ is a React frontend backed by FastAPI, SQLAlchemy and PostgreSQL. Deploy the frontend and API separately for a more reliable production setup: Vercel serves the static Vite build, while Render runs the persistent FastAPI service and connects to managed PostgreSQL. The Vercel Python Function route was removed because it can fail during serverless startup (database initialization, missing production environment settings, or function dependency/runtime issues) and surface the generic `FUNCTION_INVOCATION_FAILED` message shown in the signup screenshot.
 
-### Vercel project settings
+### Vercel frontend
 
-- Import the repository root (do not set `frontend/` as the Root Directory).
-- Framework preset: Vite (or Other if Vercel does not detect the mixed project).
+- Import the repository root (do not set `frontend/` as Root Directory).
+- Framework: Vite.
+- Install command: `npm install --prefix frontend`.
 - Build command: `npm run build --prefix frontend`.
 - Output directory: `frontend/dist`.
-- Install command: `npm install --prefix frontend`.
-- Keep the included `vercel.json` routing configuration.
-- Add environment variables for Production: `APP_ENV=production`, `DATABASE_URL` (Neon pooled PostgreSQL URL), `SECRET_KEY` (unique random value at least 32 characters), `CORS_ORIGINS` (exact deployed Vercel origin), `ADMIN_USERNAME=admin`, `ADMIN_EMAIL=admin@gmail.com`, and a one-time `ADMIN_INITIAL_PASSWORD` (unique password of at least 16 characters).
-- On the first production startup, the API automatically applies pending Alembic migrations under a PostgreSQL advisory lock and creates `admin@gmail.com` if it does not already exist. After the first successful deployment and admin creation, remove `ADMIN_INITIAL_PASSWORD` from Vercel environment variables; the stored administrator account remains.
-- Configure SMTP for email-based two-step login and registration verification: `SMTP_HOST`, `SMTP_PORT` (usually `587`), `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, and `SMTP_USE_TLS=true`. Public registrations are email-verified and receive Viewer access. Admin access is never available through public registration.
-- Leave `VITE_API_URL` unset for same-origin API requests. If you set a custom value, it must point to the same deployment API origin and must not include `/api/v1`.
-- Set the Vercel Python runtime to Python 3.12 if prompted.
+- Set `VITE_API_URL` to the public Render API URL, e.g. `https://resolveiq-ai-api.onrender.com` (no trailing slash and no `/api/v1` suffix).
+- Redeploy after changing `VITE_API_URL`; Vite embeds it at build time.
 
-### Database initialization and first administrator
+### Render API + PostgreSQL
 
-Production migrations are applied automatically by the FastAPI startup hook when the Vercel Python function starts. The hook uses a transaction-scoped PostgreSQL advisory lock so concurrent cold starts do not race the migration. Do not create tables manually in Neon SQL Editor. Keep all credentials in Vercel Environment Variables, never in Git. The initial administrator password is only used once to create the account; remove that variable after successful initialization.
+The included `render.yaml` provisions the Docker-based FastAPI API blueprint. Create/provision PostgreSQL and set the API's `DATABASE_URL` to the internal PostgreSQL connection string. Set `CORS_ORIGINS` to the exact Vercel production domain, such as `https://your-project.vercel.app`. Render generates `SECRET_KEY`; configure `APP_ENV=production`, `ADMIN_USERNAME=admin`, `ADMIN_EMAIL=admin@gmail.com`, and a one-time `ADMIN_INITIAL_PASSWORD` (at least 16 characters). Configure SMTP variables (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `SMTP_FROM_EMAIL`, `SMTP_USE_TLS=true`) to enable registration and login OTP email.
 
-### Deployment verification
-
-After deploying, verify `https://your-project.vercel.app/health`, `https://your-project.vercel.app/docs`, and `https://your-project.vercel.app/api/v1/auth/me` (the last should return 401 when no bearer token is supplied). Then sign in with the administrator you created and test creating an incident. Review Vercel Function logs if any API route returns 500.
-
-## Mobile preview and cloud deployment
-
-You can monitor the repository and CI from an Android browser:
-
-- GitHub repository: https://github.com/varshinickswamy-dot/ResolveIQ-AI-
-- GitHub Actions: https://github.com/varshinickswamy-dot/ResolveIQ-AI-/actions
-
-### Frontend preview on Vercel
-
-1. Import this GitHub repository into Vercel.
-2. Keep the repository root as the project root; the included `vercel.json` builds the `frontend` directory and publishes `frontend/dist`.
-3. Add the environment variable `VITE_API_URL` with the deployed backend base URL (for example, `https://your-api.onrender.com`, without `/docs`).
-4. Deploy and open the Vercel deployment URL on your phone.
-
-### Backend deployment on Render
-
-The included `render.yaml` describes the Docker-based API service. Before creating the service, provision a PostgreSQL database and supply its **internal** connection URL as `DATABASE_URL`. Set `CORS_ORIGINS` to the exact Vercel origin, such as `https://your-project.vercel.app`. Render generates a `SECRET_KEY` for the service. The Docker startup runs Alembic migrations before launching FastAPI.
-
-After the first deployment, create the administrator from the Render Shell:
+The Docker startup runs Alembic migrations before launching FastAPI. Create the initial administrator from the Render Shell:
 
 ```bash
 python -m scripts.create_admin --email admin@example.com
 ```
 
-Enter a unique password when prompted. Do not commit credentials or share the generated secret.
+Enter a unique password when prompted. Never commit credentials or share deployment secrets.
 
-**Deployment cost note:** Render PostgreSQL and service plans may incur charges. Review the selected plan and pricing before provisioning resources. The repository changes do not create cloud resources or incur charges by themselves.
+### Verify deployment
 
+- Open `https://your-api.onrender.com/health`; expect JSON with `status: ok`.
+- Open `https://your-api.onrender.com/docs` to verify FastAPI starts and exposes OpenAPI.
+- Open the Vercel site and register. The API should return a clear 503 if SMTP is not configured, rather than a serverless invocation crash.
+- If signup still fails, check Render service logs and confirm `DATABASE_URL`, SMTP settings and `CORS_ORIGINS`. Check Vercel's build logs for the correct `VITE_API_URL`.
+
+**Cost note:** Render database/service tiers may incur charges. Review selected plans before provisioning. Repository changes alone do not create cloud resources or incur charges.
+
+## Mobile preview and cloud deployment
+
+- GitHub repository: https://github.com/varshinickswamy-dot/ResolveIQ-AI-
+- GitHub Actions: https://github.com/varshinickswamy-dot/ResolveIQ-AI-/actions
 
 ## ResolveIQ visual identity
 
